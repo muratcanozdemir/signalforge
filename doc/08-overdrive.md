@@ -102,8 +102,9 @@ For why harmonics above half the sample rate come back as wrong notes, see Waveg
 ## What is simpler than the real thing
 
 The op-amp is ideal, the input and output buffer transistors are left out, and the diode values are
-typical ones. The circuit is checked against its own equations, solved another way, and not yet
-against a circuit simulator such as SPICE or against a pedal.
+typical ones. The clipping stage is checked against its own equations, solved another way, and
+against the circuit simulator [ngspice](https://ngspice.sourceforge.io/). It has not been compared
+with a pedal.
 
 ## Exercises
 

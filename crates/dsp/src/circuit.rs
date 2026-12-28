@@ -286,10 +286,11 @@ impl Circuit {
     /// At `rest`, with nothing changing, capacitors pass no current.
     fn prepare(&mut self, rest: bool) {
         let mut m: Matrix = [[0.0; SIZE]; SIZE];
-        // A hair of leakage, so that no node is left floating while capacitors are open. The
-        // rows that hold currents have none.
+        // A hair of leakage, so that no node is left floating while capacitors are open. It has
+        // to be tiny: 1 GΩ here moved an inverter's resting plate by a volt. The rows that hold
+        // currents have none.
         for (i, row) in m.iter_mut().enumerate() {
-            row[i] = 1e-9;
+            row[i] = 1e-12;
         }
         for element in &self.elements {
             if let Element::OpAmp { row, .. }

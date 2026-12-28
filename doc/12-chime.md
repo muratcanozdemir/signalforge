@@ -102,7 +102,8 @@ drawing says 10 V across that resistor at rest, and the model finds about the sa
 - The supply's behaviour is estimated, not from the drawing.
 - The resting voltages fall within 20% of those on the makers'
   [drawings](https://www.drtube.com/vox/) OS/065 and OS/010.
-- Nothing has been compared with a circuit simulator or a real amplifier.
+- Nothing has been compared with a real amplifier. This amp's circuits have not been run in a
+  circuit simulator either; the same solver's answers for other circuits have.
 
 **The real thing is dangerous.** Its supply is over 300 volts, and stays charged after the amp is
 unplugged. This page is no guide to building or repairing one.
