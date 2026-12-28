@@ -38,7 +38,7 @@ pub fn loudness(position: f64) -> f64 {
 // ANCHOR_END: drawbars
 
 /// Controls 0 to 8 are the drawbars.
-const SPEED: usize = 9;
+pub(crate) const SPEED: usize = 9;
 const PERCUSSION: usize = 10;
 const VOLUME: usize = 11;
 

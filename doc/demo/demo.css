@@ -18,3 +18,4 @@
 .synth table.drums td { padding: 1px 2px; text-align: center; }
 .synth table.drums td:first-child { text-align: left; white-space: nowrap; }
 .synth table.drums td:nth-child(4n + 2) { border-left: 2px solid var(--table-border-color); }
+.synth fieldset { border: 1px solid var(--table-border-color); margin: 0 0 0.5em; min-width: 0; }

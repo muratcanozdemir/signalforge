@@ -19,6 +19,9 @@ const playable = [
   { name: "jtm45", kind: 13, note: 52 },
   { name: "plexi", kind: 14, note: 52 },
   { name: "chime", kind: 15, note: 52 },
+  // The chain runs an amp and a pedal and every effect at once, so its floor is lower: still twice
+  // as fast as it plays. These are the controls that `reference` sets.
+  { name: "chain", kind: 16, note: 52, floor: 2, set: [[2, 1], [6, 5], [13, 1], [14, 2], [15, 0.5], [17, 0.5], [20, 0.5]] },
   // A sequencer: the note is one step of its pattern, not a key.
   { name: "acid", kind: 4, note: 36, steps: true },
 ];
@@ -32,10 +35,15 @@ const block = (wasm) => {
   return new Float32Array(wasm.memory.buffer, start, 128);
 };
 
-for (const { name, kind, note, steps } of playable) {
+for (const { name, kind, note, steps, set = [], floor = 3 } of playable) {
   const args = ["run", "-q", "--locked", "-p", "dsp", "--example", "reference", "--", name];
   const native = execFileSync("cargo", args, { cwd: root, encoding: "utf8" }).trim().split("\n").map(Number);
-  let wasm = await fresh(kind);
+  const start = async () => {
+    const wasm = await fresh(kind);
+    for (const [control, value] of set) wasm.set_control(control, value);
+    return wasm;
+  };
+  let wasm = await start();
   if (steps) wasm.set_control(16, note);
   else wasm.note_on(note, 0.8);
   const samples = [];
@@ -45,7 +53,7 @@ for (const { name, kind, note, steps } of playable) {
   assert(worst < 1e-5, `${name}: wasm differs from native by ${worst}`);
 
   // Sixteen keys at once.
-  wasm = await fresh(kind);
+  wasm = await start();
   for (let i = 0; i < 16; i++) {
     if (steps) wasm.set_control(16 + i, note + i);
     else wasm.note_on(note + i, 1);
@@ -57,6 +65,6 @@ for (const { name, kind, note, steps } of playable) {
   const began = performance.now();
   for (let i = 0; i < blocks; i++) block(wasm);
   const speed = 2000 / (performance.now() - began);
-  assert(speed > 3, `${name}: only ${speed.toFixed(1)} times real time`);
+  assert(speed > floor, `${name}: only ${speed.toFixed(1)} times real time`);
   console.log(`${name}: wasm matches native (worst ${worst}), ${speed.toFixed(0)}x real time.`);
 }

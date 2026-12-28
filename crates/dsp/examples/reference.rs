@@ -1,7 +1,8 @@
-//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid`, `pad`, `organ`, `drums`, `guitar`, `overdrive` `tweed`, `bassman`, `jtm45`, `plexi` or `chime`.
+//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid`, `pad`, `organ`, `drums`, `guitar`, `overdrive` `tweed`, `bassman`, `jtm45`, `plexi`, `chime` or `chain`.
 
 use dsp::acid::{Acid, FIRST_STEP};
 use dsp::bass::Bass;
+use dsp::chain::{self, Chain};
 use dsp::drums::{self, Drums};
 use dsp::guitar::Guitar;
 use dsp::instrument::Instrument;
@@ -66,6 +67,23 @@ fn instrument(name: &str) -> Box<dyn Instrument> {
             let mut rig = Rig::chime(RATE);
             rig.note_on(52, 0.8);
             Box::new(rig)
+        }
+        "chain" => {
+            let mut chain = Chain::new(RATE);
+            // The heaviest there is: pedal, the AC30 and every effect.
+            for (control, value) in [
+                (chain::PEDAL, 1.0),
+                (chain::AMP, 5.0),
+                (chain::CHORUS, 1.0),
+                (chain::ROTARY, 2.0),
+                (chain::TREMOLO, 0.5),
+                (chain::ECHO, 0.5),
+                (chain::REVERB, 0.5),
+            ] {
+                chain.set(control, value);
+            }
+            chain.note_on(52, 0.8);
+            Box::new(chain)
         }
         "tweed" => {
             let mut rig = Rig::deluxe(RATE);

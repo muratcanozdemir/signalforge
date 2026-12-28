@@ -10,4 +10,7 @@ This is the music branch of [Waveguide](https://muratcanozdemir.github.io/wavegu
 builds the telecommunications stack from the same signals. When a page needs Fourier series,
 filters or sampling in more depth, it links there.
 
+The last part, [Put them together](13-signal-chain.md), chains them: that is how a sound of your
+own gets made.
+
 Sound starts only when you press a button. Begin with the volume low.

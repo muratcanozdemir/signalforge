@@ -19,3 +19,7 @@
 - [10. Big tweed combo](10-tweed-bassman.md)
 - [11. British stack](11-british-stack.md)
 - [12. Chime combo](12-chime.md)
+
+# Put them together
+
+- [13. Signal chain](13-signal-chain.md)
