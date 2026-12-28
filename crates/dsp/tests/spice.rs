@@ -166,7 +166,7 @@ fn front(size: f64) {
         triode("1", T12AY7, "grid", "plate", "cathode"),
         triode("2", T12AX7, "wiper", "plate2", "cathode2"),
     );
-    let theirs = spice("front", &netlist, &["plate", "plate2"], n);
+    let theirs = spice(&format!("front-{size}"), &netlist, &["plate", "plate2"], n);
     let mut front = Front::new(RATE);
     front.set(0.5, 0.5);
     let [plate, plate2] = ours(n, 0.0, size, hz, |v| {
@@ -311,7 +311,12 @@ fn output_stage(size: f64) {
         tube("1", "g1", '-'),
         tube("2", "g2", '+'),
     );
-    let theirs = spice("output", &netlist, &["u", "supply", "screen", "k"], n);
+    let theirs = spice(
+        &format!("output-{size}"),
+        &netlist,
+        &["u", "supply", "screen", "k"],
+        n,
+    );
     let mut stage = PushPull::new(DELUXE, RATE, a, b);
     let mut i = 0;
     let mut out = [vec![], vec![], vec![], vec![]];
