@@ -7,12 +7,14 @@
 use std::f64::consts::TAU;
 use std::fmt::Write;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
+use dsp::chime::Chime;
 use dsp::deluxe::{Front, Inverter};
-use dsp::head::{Head, PLEXI};
+use dsp::head::{BASSMAN, Design, Head, JTM45, PLEXI};
 use dsp::overdrive::Clipper;
-use dsp::power::{DELUXE, PushPull};
-use dsp::tubes::{P6V6, T12AX7, T12AY7, Triode};
+use dsp::power::{BASSMAN_POWER, DELUXE, JTM45_POWER, PLEXI_POWER, PushPull, Stage, VOX_POWER};
+use dsp::tubes::{P6L6, P6V6, Pentode, T12AX7, T12AY7, TWO_EL34, TWO_EL84, Triode};
 
 const RATE: f64 = 192_000.0;
 
@@ -55,7 +57,13 @@ fn triode(name: &str, t: Triode, grid: &str, plate: &str, cathode: &str) -> Stri
 /// Runs `netlist` and returns the voltages of `nodes` at each of the first `samples` steps of
 /// `RATE`, starting one step in, as `Circuit::advance` does.
 fn spice(name: &str, netlist: &str, nodes: &[&str], samples: usize) -> Vec<Vec<f64>> {
-    let dir = std::env::temp_dir().join(format!("signalforge-spice-{}-{name}", std::process::id()));
+    // Numbered, because tests run side by side and several may use the same name.
+    static RUNS: AtomicUsize = AtomicUsize::new(0);
+    let run = RUNS.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "signalforge-spice-{}-{run}-{name}",
+        std::process::id()
+    ));
     std::fs::create_dir_all(&dir).expect("scratch directory");
     let (step, stop) = (1.0 / RATE, samples as f64 / RATE);
     let wanted = nodes.iter().fold(String::new(), |mut all, n| {
@@ -213,68 +221,351 @@ fn deluxe_phase_inverter() {
     check("inverter cathode side", &join, &theirs[1], 0.005);
 }
 
-/// The Plexi's second stage, cathode follower and tone stack, with its controls as `Head::new`
-/// leaves them.
-#[test]
-#[ignore = "needs ngspice"]
-fn plexi_follower_and_tone_stack() {
-    let (hz, n, size) = (440.0, 4000, 3.0);
-    let mut head = Head::new(PLEXI, RATE);
-    // The source resistance for volume 0.4: (mix + wiper) beside mix.
+/// What differs between the three heads, typed out again from the schematics' values.
+struct Values {
+    name: &'static str,
+    design: Design,
+    first: Triode,
+    first_volts: f64,
+    first_cathode: (&'static str, &'static str),
+    coupling: &'static str,
+    bright: &'static str,
+    mix: f64,
+    mix_bypass: Option<&'static str>,
+    second_volts: f64,
+    second_bypass: Option<&'static str>,
+    treble: &'static str,
+    slope: &'static str,
+    shelf: &'static str,
+    inverter_volts: f64,
+    feedback: &'static str,
+    /// What is under the tail, with the presence control at 0.3.
+    presence: &'static str,
+}
+
+const PRESENCE_POT: &str = "Rp1 tail knob 3550\nRp2 knob 0 1550\nCp knob 0 0.1u\n";
+
+const BASSMAN_VALUES: Values = Values {
+    name: "bassman",
+    design: BASSMAN,
+    first: T12AY7,
+    first_volts: 325.0,
+    first_cathode: ("1640", "125u"),
+    coupling: "0.02u",
+    bright: "100p",
+    mix: 270_000.0,
+    mix_bypass: None,
+    second_volts: 325.0,
+    second_bypass: None,
+    treble: "250p",
+    slope: "56k",
+    shelf: "0.02u",
+    inverter_volts: 385.0,
+    feedback: "27k",
+    presence: PRESENCE_POT,
+};
+
+const JTM45_VALUES: Values = Values {
+    name: "jtm45",
+    design: JTM45,
+    first: T12AX7,
+    first_volts: 320.0,
+    bright: "500p",
+    second_volts: 320.0,
+    treble: "270p",
+    inverter_volts: 365.0,
+    ..BASSMAN_VALUES
+};
+
+const PLEXI_VALUES: Values = Values {
+    name: "plexi",
+    design: PLEXI,
+    first: T12AX7,
+    first_volts: 260.0,
+    first_cathode: ("2700", "0.68u"),
+    coupling: "0.0022u",
+    bright: "5000p",
+    mix: 470_000.0,
+    mix_bypass: Some("470p"),
+    second_volts: 275.0,
+    second_bypass: Some("0.68u"),
+    treble: "470p",
+    slope: "33k",
+    shelf: "0.022u",
+    inverter_volts: 320.0,
+    feedback: "100k",
+    presence: "Rfix tail 0 4700\nCp tail knob 0.1u\nRp knob 0 15450\n",
+};
+
+/// A head's preamp and phase inverter, one circuit at a time, with the controls as `Head::new`
+/// leaves them: volume 0.4, tone controls halfway, presence 0.3 and the feedback loop open.
+fn head(of: &Values) {
+    let n = 4000;
+    let hz = 440.0;
+    let mut amp = Head::new(of.design, RATE);
+    amp.set_feedback(false);
+    let name = of.name;
+
+    // The first tube, volume control and mixing resistors.
+    let size = 1.0;
+    let bypass = of
+        .mix_bypass
+        .map_or(String::new(), |c| format!("Cm wiper mix {c}\n"));
+    let netlist = format!(
+        "{}Vrail rail 0 {}\nRin jack grid 34k\n{}R1 rail plate 100k\nRk cathode 0 {}\n\
+         Ck cathode 0 {}\nCc plate top {}\nRup top wiper 840100\nRdown wiper 0 160100\n\
+         Cb top wiper {}\nRm1 wiper mix {}\nRm2 mix 0 {}\n{bypass}",
+        sine("jack", 0.0, size, hz),
+        of.first_volts,
+        triode("1", of.first, "grid", "plate", "cathode"),
+        of.first_cathode.0,
+        of.first_cathode.1,
+        of.coupling,
+        of.bright,
+        of.mix,
+        of.mix,
+    );
+    let theirs = spice(&format!("{name}-input"), &netlist, &["plate", "mix"], n);
+    let [plate, mix] = ours(n, 0.0, size, hz, |v| {
+        amp.input.circuit.advance(v);
+        [amp.input.circuit.voltage(4), amp.input.circuit.voltage(7)]
+    });
+    check(&format!("{name} first plate"), &plate, &theirs[0], 0.005);
+    check(&format!("{name} mixer"), &mix, &theirs[1], 0.005);
+
+    // The second stage, cathode follower and tone stack. In front of them is the resistance that
+    // the first circuit appears to have: (mix + wiper) beside mix.
+    let size = 3.0;
     let (above, below) = (30_000.0 + 1e6 * 0.84, 1e6 * 0.16);
     let wiper = above * below / (above + below);
-    let source = (470_000.0 + wiper) * 470_000.0 / (940_000.0 + wiper);
+    let source = (of.mix + wiper) * of.mix / (2.0 * of.mix + wiper);
+    let bypass = of
+        .second_bypass
+        .map_or(String::new(), |c| format!("Ck cathode 0 {c}\n"));
     let netlist = format!(
-        "{}Vrail rail 0 275\nRs from grid {source}\n{}R1 rail plate 100k\nRk cathode 0 820\n\
-         Ck cathode 0 0.68u\n{}Rf follower 0 100k\nCt follower ttop 470p\nRsl follower slope 33k\n\
-         Rt1 ttop out 125.1k\nRt2 out tfoot 125.1k\nC1 slope tfoot 0.022u\nRb tfoot mtop 250.1k\n\
-         C2 slope mwiper 0.022u\nRm1 mtop mwiper 12.6k\nRm2 mwiper 0 12.6k\n",
+        "{}Vrail rail 0 {}\nRs from grid {source}\n{}R1 rail plate 100k\nRk cathode 0 820\n\
+         {bypass}{}Rf follower 0 100k\nCt follower ttop {}\nRsl follower slope {}\n\
+         Rt1 ttop out 125.1k\nRt2 out tfoot 125.1k\nC1 slope tfoot {}\nRb tfoot mtop 250.1k\n\
+         C2 slope mwiper {}\nRm1 mtop mwiper 12.6k\nRm2 mwiper 0 12.6k\n",
+        sine("from", 0.0, size, hz),
+        of.second_volts,
+        triode("1", T12AX7, "grid", "plate", "cathode"),
+        triode("2", T12AX7, "plate", "rail", "follower"),
+        of.treble,
+        of.slope,
+        of.shelf,
+        of.shelf,
+    );
+    let theirs = spice(&format!("{name}-tone"), &netlist, &["follower", "out"], n);
+    let [follower, out] = ours(n, 0.0, size, hz, |v| {
+        amp.tone.circuit.advance(v);
+        [amp.tone.circuit.voltage(5), amp.tone.circuit.voltage(9)]
+    });
+    check(&format!("{name} follower"), &follower, &theirs[0], 0.005);
+    check(&format!("{name} tone stack"), &out, &theirs[1], 0.005);
+
+    // The long-tailed pair, its speaker held still.
+    let size = 10.0;
+    let netlist = format!(
+        "{}Vrail rail 0 {}\nVspeaker speaker 0 0\nCin from ga 0.02u\nRga ga join 1meg\n\
+         Rgb gb join 1meg\nCgb gb tail 0.1u\n{}{}Ra rail pa 82k\nRb rail pb 100k\nCx pa pb 47p\n\
+         Rk cathodes join 470\nRt join tail 10k\nRfb speaker tail {}\n{}",
+        sine("from", 0.0, size, hz),
+        of.inverter_volts,
+        triode("1", T12AX7, "ga", "pa", "cathodes"),
+        triode("2", T12AX7, "gb", "pb", "cathodes"),
+        of.feedback,
+        of.presence,
+    );
+    let theirs = spice(&format!("{name}-pair"), &netlist, &["pa", "pb"], n);
+    // `Head::new` turns the presence control after settling. Where that moves the tail's resting
+    // voltage, a capacitor takes some tenths of a second to follow, and ngspice starts at rest.
+    for _ in 0..(3.0 * RATE) as usize {
+        amp.inverter.circuit.advance(0.0);
+    }
+    let [a, b] = ours(n, 0.0, size, hz, |v| {
+        amp.inverter.circuit.advance(v);
+        let (a, b) = amp.inverter.plates();
+        [a, b]
+    });
+    check(&format!("{name} pair, first plate"), &a, &theirs[0], 0.005);
+    check(&format!("{name} pair, second plate"), &b, &theirs[1], 0.005);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn bassman_preamp_and_inverter() {
+    head(&BASSMAN_VALUES);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn jtm45_preamp_and_inverter() {
+    head(&JTM45_VALUES);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn plexi_preamp_and_inverter() {
+    head(&PLEXI_VALUES);
+}
+
+/// The AC30's three circuits, with the controls as `Chime::new` leaves them: volume, treble and
+/// bass halfway, "cut" at 0.
+#[test]
+#[ignore = "needs ngspice"]
+fn chime_preamp_and_inverter() {
+    let (n, hz) = (4000, 440.0);
+    let mut amp = Chime::new(RATE);
+
+    let size = 1.0;
+    let netlist = format!(
+        "{}Vrail rail 0 290\nRin jack grid 34k\n{}R1 rail plate 220k\nRk cathode 0 3000\n\
+         Ck cathode 0 12.5u\nCc plate top 500p\nRup top wiper 375.1k\nRdown wiper 0 125.1k\n\
+         Cb top wiper 100p\n",
+        sine("jack", 0.0, size, hz),
+        triode("1", T12AX7, "grid", "plate", "cathode"),
+    );
+    let theirs = spice("chime-input", &netlist, &["plate", "wiper"], n);
+    let [plate, wiper] = ours(n, 0.0, size, hz, |v| {
+        amp.input.circuit.advance(v);
+        [amp.input.circuit.voltage(4), amp.input.circuit.voltage(6)]
+    });
+    check("chime first plate", &plate, &theirs[0], 0.005);
+    check("chime volume wiper", &wiper, &theirs[1], 0.005);
+
+    let size = 2.0;
+    let (up, down) = (375_100.0, 125_100.0);
+    let source = up * down / (up + down) + 1_000.0;
+    let netlist = format!(
+        "{}Vrail rail 0 290\nRs from grid {source}\n{}R1 rail plate 100k\nRk cathode 0 1500\n\
+         Ck cathode 0 25u\n{}Rf follower 0 56k\nCt follower ttop 50p\nRt1 ttop out 750.1k\n\
+         Rt2 out foot 250.1k\nRsl follower middle 100k\nC1 foot middle 0.022u\n\
+         C2 middle bwiper 0.022u\nRb1 foot bwiper 250.1k\nRb2 bwiper 0 750.1k\nRb3 bwiper 0 10k\n\
+         Rm1 out mix 220k\nRm2 mix 0 220k\n",
         sine("from", 0.0, size, hz),
         triode("1", T12AX7, "grid", "plate", "cathode"),
         triode("2", T12AX7, "plate", "rail", "follower"),
     );
-    let theirs = spice("tone", &netlist, &["follower", "out"], n);
-    let [follower, out] = ours(n, 0.0, size, hz, |v| {
-        head.tone.circuit.advance(v);
-        [head.tone.circuit.voltage(5), head.tone.circuit.voltage(9)]
+    let theirs = spice("chime-boost", &netlist, &["follower", "mix"], n);
+    let [follower, mix] = ours(n, 0.0, size, hz, |v| {
+        amp.boost.circuit.advance(v);
+        [amp.boost.circuit.voltage(5), amp.boost.circuit.voltage(12)]
     });
-    check("follower", &follower, &theirs[0], 0.005);
-    check("tone stack output", &out, &theirs[1], 0.005);
-}
+    check("chime follower", &follower, &theirs[0], 0.005);
+    check("chime tone controls", &mix, &theirs[1], 0.005);
 
-/// The Plexi's long-tailed pair with the feedback loop open.
-#[test]
-#[ignore = "needs ngspice"]
-fn plexi_long_tailed_pair() {
-    let (hz, n, size) = (440.0, 4000, 10.0);
-    let mut head = Head::new(PLEXI, RATE);
-    head.set_feedback(false);
-    // Presence at 0.3: the 22 kΩ variable resistor is at 0.7 of its travel.
+    let size = 5.0;
     let netlist = format!(
-        "{}Vrail rail 0 320\nVspeaker speaker 0 0\nCin from ga 0.02u\nRga ga join 1meg\n\
-         Rgb gb join 1meg\nCgb gb tail 0.1u\n{}{}Ra rail pa 82k\nRb rail pb 100k\nCx pa pb 47p\n\
-         Rk cathodes join 470\nRt join tail 10k\nRfb speaker tail 100k\nRfix tail 0 4700\n\
-         Cp tail knob 0.1u\nRp knob 0 15450\n",
+        "{}Vrail rail 0 290\nCin from ga 0.047u\nRga ga join 1meg\nRgb gb join 1meg\n\
+         Cgb gb 0 0.047u\n{}{}Ra rail pa 100k\nRb rail pb 100k\nRk cathodes join 1200\n\
+         Rt join 0 47k\nRcut pa between 250.5k\nCcut between pb 0.0047u\n",
         sine("from", 0.0, size, hz),
         triode("1", T12AX7, "ga", "pa", "cathodes"),
         triode("2", T12AX7, "gb", "pb", "cathodes"),
     );
-    let theirs = spice("pair", &netlist, &["pa", "pb"], n);
+    let theirs = spice("chime-pair", &netlist, &["pa", "pb"], n);
     let [a, b] = ours(n, 0.0, size, hz, |v| {
-        head.inverter.circuit.advance(v);
-        let (a, b) = head.inverter.plates();
+        amp.inverter.circuit.advance(v);
+        let (a, b) = amp.inverter.plates();
         [a, b]
     });
-    check("first plate", &a, &theirs[0], 0.005);
-    check("second plate", &b, &theirs[1], 0.005);
+    check("chime pair, first plate", &a, &theirs[0], 0.005);
+    check("chime pair, second plate", &b, &theirs[1], 0.005);
 }
 
-/// The 5E3's output stage: two 6V6, their coupling capacitors, the shared cathode resistor, the
-/// transformer as an ideal load and the sagging supply.
-fn output_stage(size: f64) {
+/// An output stage's values, typed out again.
+struct Output {
+    name: &'static str,
+    stage: Stage,
+    tube: Pentode,
+    coupling: &'static str,
+    /// Where the grid leak resistors return to.
+    bias: f64,
+    /// The shared cathode resistor and capacitor, if the cathodes are not grounded.
+    cathode: Option<(&'static str, &'static str)>,
+    load: f64,
+    unloaded: f64,
+    rectifier: f64,
+    reservoir: &'static str,
+    dropper: f64,
+    preamp: f64,
+}
+
+const DELUXE_OUTPUT: Output = Output {
+    name: "deluxe",
+    stage: DELUXE,
+    tube: P6V6,
+    coupling: "0.1u",
+    bias: 0.0,
+    cathode: Some(("250", "25u")),
+    load: 2_000.0,
+    unloaded: 440.0,
+    rectifier: 850.0,
+    reservoir: "16u",
+    dropper: 8_200.0,
+    preamp: 0.004,
+};
+
+const BASSMAN_OUTPUT: Output = Output {
+    name: "bassman",
+    stage: BASSMAN_POWER,
+    tube: P6L6,
+    coupling: "0.1u",
+    bias: -48.0,
+    cathode: None,
+    load: 1_050.0,
+    unloaded: 460.0,
+    rectifier: 180.0,
+    reservoir: "40u",
+    dropper: 500.0,
+    preamp: 0.01,
+};
+
+const JTM45_OUTPUT: Output = Output {
+    name: "jtm45",
+    stage: JTM45_POWER,
+    load: 1_650.0,
+    reservoir: "32u",
+    ..BASSMAN_OUTPUT
+};
+
+const PLEXI_OUTPUT: Output = Output {
+    name: "plexi",
+    stage: PLEXI_POWER,
+    tube: TWO_EL34,
+    coupling: "0.022u",
+    bias: -40.0,
+    cathode: None,
+    load: 425.0,
+    unloaded: 500.0,
+    rectifier: 60.0,
+    reservoir: "50u",
+    dropper: 200.0,
+    preamp: 0.012,
+};
+
+const CHIME_OUTPUT: Output = Output {
+    name: "chime",
+    stage: VOX_POWER,
+    tube: TWO_EL84,
+    coupling: "0.1u",
+    bias: 0.0,
+    cathode: Some(("50", "250u")),
+    load: 1_000.0,
+    unloaded: 370.0,
+    rectifier: 150.0,
+    reservoir: "16u",
+    dropper: 200.0,
+    preamp: 0.006,
+};
+
+/// Two output tubes (or pairs), their coupling capacitors, the cathodes, the transformer as an
+/// ideal load and the sagging supply.
+fn output_stage(of: &Output, size: f64) {
     let (hz, n) = (440.0, 8000);
     let (a, b) = (200.0, 50.0);
-    let t = P6V6;
+    let t = of.tube;
     let tube = |name: &str, grid: &str, sign: char| {
         let vg = format!("V({grid},k)");
         let vs = "V(screen,k)".to_owned();
@@ -299,17 +590,32 @@ fn output_stage(size: f64) {
         );
         format!("{plate}{screen}{}", grid_current(name, grid, "k"))
     };
+    let cathode = of
+        .cathode
+        .map_or("Vk k 0 0\n".to_owned(), |(ohms, farads)| {
+            format!("Bk 0 k I = V(i1) + V(i2) + V(s1) + V(s2)\nRk k 0 {ohms}\nCk k 0 {farads}\n")
+        });
     let netlist = format!(
-        "Va a 0 SIN({a} {size} {hz})\nVb b 0 SIN({b} {} {hz})\nC1 a g1 0.1u\nR1 g1 0 220k\n\
-         C2 b g2 0.1u\nR2 g2 0 220k\n{}{}\
-         Bu u 0 V = 2000 * (V(i1) - V(i2))\n\
-         Bcharge 0 supply I = V(supply) < 440 ? (440 - V(supply)) / 850 : 0\n\
-         Bdrawn supply 0 I = V(i1) + V(i2)\nRdrop supply screen 8200\n\
-         Bscreen screen 0 I = V(s1) + V(s2) + 0.004\nCs supply 0 16u\nCsc screen 0 16u\n\
-         Bk 0 k I = V(i1) + V(i2) + V(s1) + V(s2)\nRk k 0 250\nCk k 0 25u\n",
+        "Va a 0 SIN({a} {size} {hz})\nVb b 0 SIN({b} {} {hz})\nVbias bias 0 {}\nC1 a g1 {}\n\
+         R1 g1 bias 220k\nC2 b g2 {}\nR2 g2 bias 220k\n{}{}\
+         Bu u 0 V = {} * (V(i1) - V(i2))\n\
+         Bcharge 0 supply I = V(supply) < {} ? ({} - V(supply)) / {} : 0\n\
+         Bdrawn supply 0 I = V(i1) + V(i2)\nRdrop supply screen {}\n\
+         Bscreen screen 0 I = V(s1) + V(s2) + {}\nCs supply 0 {}\nCsc screen 0 {}\n{cathode}",
         -size,
+        of.bias,
+        of.coupling,
+        of.coupling,
         tube("1", "g1", '-'),
         tube("2", "g2", '+'),
+        of.load,
+        of.unloaded,
+        of.unloaded,
+        of.rectifier,
+        of.dropper,
+        of.preamp,
+        of.reservoir,
+        of.reservoir,
     );
     let theirs = spice(
         &format!("output-{size}"),
@@ -317,7 +623,7 @@ fn output_stage(size: f64) {
         &["u", "supply", "screen", "k"],
         n,
     );
-    let mut stage = PushPull::new(DELUXE, RATE, a, b);
+    let mut stage = PushPull::new(of.stage, RATE, a, b);
     let mut i = 0;
     let mut out = [vec![], vec![], vec![], vec![]];
     for _ in 0..n {
@@ -334,25 +640,90 @@ fn output_stage(size: f64) {
             column.push(value);
         }
     }
-    check("transformer swing", &out[0], &theirs[0], 0.01);
+    check(
+        &format!("{} transformer swing", of.name),
+        &out[0],
+        &theirs[0],
+        0.01,
+    );
     for (what, column) in [("supply", 1), ("screens", 2), ("cathodes", 3)] {
         let worst = out[column]
             .iter()
             .zip(&theirs[column])
-            .fold(0.0_f64, |w, (a, b)| w.max((a / b - 1.0).abs()));
-        println!("{what}: worst {:.3}% of its voltage", 100.0 * worst);
-        assert!(worst < 0.02, "{what}");
+            // Against the supply, since grounded cathodes rest at nothing.
+            .fold(0.0_f64, |w, (a, b)| {
+                let scale = if column == 3 && of.cathode.is_none() {
+                    of.unloaded
+                } else {
+                    *b
+                };
+                w.max(((a - b) / scale).abs())
+            });
+        println!(
+            "{} {what}: worst {:.3}% of its voltage",
+            of.name,
+            100.0 * worst
+        );
+        assert!(worst < 0.02, "{} {what}", of.name);
     }
 }
 
 #[test]
 #[ignore = "needs ngspice"]
 fn deluxe_output_stage_playing_softly() {
-    output_stage(5.0);
+    output_stage(&DELUXE_OUTPUT, 5.0);
 }
 
 #[test]
 #[ignore = "needs ngspice"]
 fn deluxe_output_stage_driven_hard() {
-    output_stage(60.0);
+    output_stage(&DELUXE_OUTPUT, 60.0);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn bassman_output_stage_playing_softly() {
+    output_stage(&BASSMAN_OUTPUT, 10.0);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn bassman_output_stage_driven_hard() {
+    output_stage(&BASSMAN_OUTPUT, 100.0);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn jtm45_output_stage_playing_softly() {
+    output_stage(&JTM45_OUTPUT, 10.0);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn jtm45_output_stage_driven_hard() {
+    output_stage(&JTM45_OUTPUT, 100.0);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn plexi_output_stage_playing_softly() {
+    output_stage(&PLEXI_OUTPUT, 8.0);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn plexi_output_stage_driven_hard() {
+    output_stage(&PLEXI_OUTPUT, 80.0);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn chime_output_stage_playing_softly() {
+    output_stage(&CHIME_OUTPUT, 3.0);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn chime_output_stage_driven_hard() {
+    output_stage(&CHIME_OUTPUT, 30.0);
 }
