@@ -35,6 +35,6 @@ fn nearer_scores_higher_and_the_hint_points_the_right_way() {
     let near = with(VOLUME, right[VOLUME] - 0.05);
     let far = with(VOLUME, right[VOLUME] - 0.4);
     assert!(near.score > far.score + 10.0, "{near:?} {far:?}");
-    // Treble all the way up.
-    assert_eq!(with(TREBLE, 1.0).hint, Hint::TooBright);
+    // Tone all the way down.
+    assert_eq!(with(TREBLE, 0.0).hint, Hint::TooDark);
 }

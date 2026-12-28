@@ -117,6 +117,8 @@ struct Game {
     mine: game::Settings,
     /// The target's sound and mine, left and right, as last rendered.
     sounds: [[Vec<f32>; 2]; 2],
+    /// Which round and rate the target's sound is of: it need not be rendered twice.
+    rendered: Option<(u32, f64)>,
     hint: u32,
 }
 
@@ -124,6 +126,7 @@ thread_local! {
     static GAME: RefCell<Game> = RefCell::new(Game {
         mine: game::start(),
         sounds: Default::default(),
+        rendered: None,
         hint: 0,
     });
 }
@@ -145,10 +148,11 @@ pub extern "C" fn game_play(round: u32, sample_rate: f64) -> f64 {
         return -1.0;
     };
     GAME.with_borrow_mut(|g| {
-        g.sounds = [
-            game::render(target, &game::settings(target), sample_rate),
-            game::render(target, &g.mine, sample_rate),
-        ];
+        if g.rendered != Some((round, sample_rate)) {
+            g.sounds[0] = game::render(target, &game::settings(target), sample_rate);
+            g.rendered = Some((round, sample_rate));
+        }
+        g.sounds[1] = game::render(target, &g.mine, sample_rate);
         let [theirs, mine] = &g.sounds;
         let verdict = game::judge(theirs, mine, sample_rate);
         g.hint = verdict.hint as u32;
