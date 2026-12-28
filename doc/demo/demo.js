@@ -174,6 +174,7 @@ const instruments = {
   "fm-bench": { kind: 1, top: 4000, bench: fmLines },
   bass: { kind: 2, top: 4000, first: 36 },
   "filter-bench": { kind: 3, top: 4000, bench: filterLines },
+  acid: { kind: 4, top: 4000, bench: () => [], grid: sequencer },
 };
 
 /** Where the Bessel functions say each line of the two-operator tone should be. */
@@ -199,11 +200,51 @@ function filterLines(value, { maths, context }) {
   return lines;
 }
 
-function setUp(root, audio, { top, first, bench }) {
+const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+
+/**
+ * Sixteen steps, filled from `data-pattern`: a note number for each, 0 for a rest,
+ * with ! for accent and ~ for slide.
+ */
+function sequencer(root, audio) {
+  const grid = document.createElement("div");
+  grid.className = "steps";
+  root.dataset.pattern.trim().split(/\s+/).forEach((word, i) => {
+    const cell = document.createElement("fieldset");
+    const legend = document.createElement("legend");
+    legend.textContent = i + 1;
+    const note = document.createElement("select");
+    note.setAttribute("aria-label", `step ${i + 1} note`);
+    note.add(new Option("–", "0"));
+    for (let n = 24; n <= 60; n++) note.add(new Option(`${NAMES[n % 12]}${Math.floor(n / 12) - 1}`, n));
+    note.value = parseInt(word, 10);
+    const flag = (name, mark) => {
+      const label = document.createElement("label");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = word.includes(mark);
+      label.append(box, ` ${name}`);
+      return [label, box];
+    };
+    const [accentLabel, accent] = flag("acc", "!");
+    const [slideLabel, slide] = flag("slide", "~");
+    // Controls 16 and up are the steps: the note, plus 128 for accent and 256 for slide.
+    const apply = () =>
+      audio.send("set_control", 16 + i, Number(note.value) + 128 * accent.checked + 256 * slide.checked);
+    cell.addEventListener("change", apply);
+    apply();
+    cell.append(legend, note, accentLabel, slideLabel);
+    grid.append(cell);
+  });
+  root.append(grid);
+}
+
+function setUp(root, audio, { top, first, bench, grid }) {
   const inputs = [...root.querySelectorAll("input[data-control]")];
   const apply = (input) => audio.send("set_control", Number(input.dataset.control), Number(input.value));
   sliders(root, apply);
   inputs.forEach(apply);
+  grid?.(root, audio);
   if (!bench) {
     keyboard(root, audio, first);
     plot(root, audio, top, () => []);
@@ -212,10 +253,11 @@ function setUp(root, audio, { top, first, bench }) {
   let on = true;
   const stop = document.createElement("button");
   stop.type = "button";
-  stop.textContent = "Stop the tone";
+  const noun = grid ? "pattern" : "tone";
+  stop.textContent = `Stop the ${noun}`;
   stop.addEventListener("click", () => {
     on = !on;
-    stop.textContent = on ? "Stop the tone" : "Play the tone";
+    stop.textContent = on ? `Stop the ${noun}` : `Play the ${noun}`;
     audio.send("set_control", 0, Number(on));
   });
   root.append(stop);

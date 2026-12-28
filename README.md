@@ -11,8 +11,9 @@ browser.
 |---|---|
 | [FM electric piano](https://muratcanozdemir.github.io/signalforge/01-electric-piano.html) | the DX7-style electric piano, and the FM behind it |
 | [Fat synth bass](https://muratcanozdemir.github.io/signalforge/02-synth-bass.html) | a Minimoog-style bass, and the ladder filter |
+| [Acid line](https://muratcanozdemir.github.io/signalforge/03-acid-line.html) | a TB-303-style sequencer with accent and slide |
 
-Planned next: acid line, warm pad, organ, drum machine and plucked guitar, then an
+Planned next: warm pad, organ, drum machine and plucked guitar, then an
 overdrive pedal and tweed, British and chime amps.
 
 The pages are modelled on the instruments they name. They have not been measured against the

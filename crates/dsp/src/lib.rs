@@ -1,5 +1,6 @@
 //! Sound, computed one sample at a time. No browser code, no dependencies.
 
+pub mod acid;
 pub mod bass;
 pub mod bessel;
 pub mod envelope;
