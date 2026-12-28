@@ -56,9 +56,11 @@ try {
   let id = 0;
   const pending = new Map();
   const errors = [];
+  const requested = [];
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
     if (message.id) pending.get(message.id)(message);
+    else if (message.method === "Network.requestWillBeSent") requested.push(message.params.request.url);
     else if (message.method === "Runtime.exceptionThrown") errors.push(message.params.exceptionDetails);
     else if (message.method === "Runtime.consoleAPICalled" && message.params.type === "error")
       errors.push(message.params.args);
@@ -76,6 +78,7 @@ try {
   const key = (type, letter) =>
     call("Input.dispatchKeyEvent", { type, key: letter, code: `Key${letter.toUpperCase()}` });
   await call("Runtime.enable");
+  await call("Network.enable");
   // What the page was showing, for when a wait times out.
   report = async () => {
     console.error(await run(`[...document.querySelectorAll(".synth")].map((s) => s.innerText.slice(0, 200))`));
@@ -105,6 +108,9 @@ try {
       console.log(`${page} #${i}: peak ${peak.toFixed(2)}`);
     }
   }
+  // Every file of ours must carry a version, or a browser may pair it with an older one.
+  const stale = requested.filter((url) => /\/demo\/[^?]+$/.test(url));
+  assert.deepEqual([...new Set(stale)], [], "fetched without a version");
   assert.equal(errors.length, 0, JSON.stringify(errors));
 } catch (error) {
   if (socket?.readyState === 1) await report();
