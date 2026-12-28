@@ -15,3 +15,4 @@
 # Pedals and amps
 
 - [8. Overdrive pedal](08-overdrive.md)
+- [9. Small tweed combo](09-tweed-deluxe.md)

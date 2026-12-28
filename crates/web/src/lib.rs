@@ -15,6 +15,7 @@ use dsp::output::limit;
 use dsp::overdrive::{Overdrive, OverdriveBench};
 use dsp::pad::Pad;
 use dsp::piano::Piano;
+use dsp::rig::Rig;
 
 /// The size of the block that an AudioWorklet asks for. The output holds left, then right.
 const BLOCK: usize = 128;
@@ -46,6 +47,7 @@ pub extern "C" fn init(sample_rate: f64, kind: u32) {
         8 => Box::new(Guitar::new(sample_rate)),
         9 => Box::new(Overdrive::new(sample_rate)),
         10 => Box::new(OverdriveBench::new(sample_rate)),
+        11 => Box::new(Rig::new(sample_rate)),
         _ => Box::new(Piano::new(sample_rate)),
     };
     INSTRUMENT.set(Some(instrument));
@@ -64,6 +66,15 @@ pub extern "C" fn note_off(note: u32) {
 #[unsafe(no_mangle)]
 pub extern "C" fn set_control(control: u32, value: f64) {
     with(|i| i.set(control as usize, value));
+}
+
+/// Makes room for a recording and says where to copy its samples. Allocates, so it is for
+/// loading and not for the audio block.
+#[unsafe(no_mangle)]
+pub extern "C" fn recording(samples: u32) -> *mut f32 {
+    let mut at = std::ptr::null_mut();
+    with(|i| at = i.recording(samples as usize).as_mut_ptr());
+    at
 }
 
 /// Computes the next block and returns where it is in the module's memory.

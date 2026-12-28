@@ -1,0 +1,133 @@
+//! Valve characteristics, after Norman Koren's formulas for SPICE, with commonly quoted values.
+
+/// A triode's constants.
+#[derive(Clone, Copy)]
+pub struct Triode {
+    pub mu: f64,
+    pub ex: f64,
+    pub kg1: f64,
+    pub kp: f64,
+    pub kvb: f64,
+}
+
+/// The first preamp tube of a tweed Deluxe.
+pub const T12AY7: Triode = Triode {
+    mu: 44.16,
+    ex: 1.113,
+    kg1: 1192.0,
+    kp: 409.96,
+    kvb: 300.0,
+};
+pub const T12AX7: Triode = Triode {
+    mu: 100.0,
+    ex: 1.4,
+    kg1: 1060.0,
+    kp: 600.0,
+    kvb: 300.0,
+};
+
+/// ln(1 + eᵃ) and its slope, without overflowing.
+fn softplus(a: f64) -> (f64, f64) {
+    if a > 30.0 {
+        (a, 1.0)
+    } else {
+        let e = a.exp();
+        (e.ln_1p(), e / (1.0 + e))
+    }
+}
+
+/// xⁿ for positive x. In the browser this is much quicker than `powf`, which also handles every
+/// awkward case.
+fn power(x: f64, n: f64) -> f64 {
+    if x > 0.0 { (n * x.ln()).exp() } else { 0.0 }
+}
+
+/// A current and how it changes with the grid and plate voltages.
+#[derive(Clone, Copy, Default)]
+pub struct Current {
+    pub amps: f64,
+    pub by_grid: f64,
+    pub by_plate: f64,
+}
+
+impl Triode {
+    // ANCHOR: triode
+    /// Plate current for grid and plate voltages measured from the cathode.
+    pub fn plate(&self, vg: f64, vp: f64) -> Current {
+        if vp <= 0.0 {
+            return Current::default();
+        }
+        let root = (self.kvb + vp * vp).sqrt();
+        let (soft, slope) = softplus(self.kp * (1.0 / self.mu + vg / root));
+        let e1 = vp / self.kp * soft;
+        if e1 <= 0.0 {
+            return Current::default();
+        }
+        let amps = 2.0 * power(e1, self.ex) / self.kg1;
+        let by_e1 = self.ex * amps / e1;
+        Current {
+            amps,
+            by_grid: by_e1 * vp * slope / root,
+            by_plate: by_e1 * (soft / self.kp - slope * vg * vp * vp / (root * root * root)),
+        }
+    }
+    // ANCHOR_END: triode
+}
+
+/// The current into a grid, and its slope. It flows once the grid nears the cathode's voltage, and
+/// is what makes a hard-driven stage squash and recover slowly.
+pub fn grid(vg: f64) -> (f64, f64) {
+    // Well below the cathode the current is under a nanoamp.
+    if vg < -1.0 {
+        return (0.0, 0.0);
+    }
+    let (soft, slope) = softplus(vg / 0.1);
+    (0.1 * soft / 2000.0, slope / 2000.0)
+}
+
+/// A beam tetrode or pentode's constants.
+#[derive(Clone, Copy)]
+pub struct Pentode {
+    pub mu: f64,
+    pub ex: f64,
+    pub kg1: f64,
+    pub kg2: f64,
+    pub kp: f64,
+    pub kvb: f64,
+}
+
+pub const P6V6: Pentode = Pentode {
+    mu: 10.7,
+    ex: 1.31,
+    kg1: 1672.0,
+    kg2: 4500.0,
+    kp: 41.16,
+    kvb: 12.7,
+};
+
+impl Pentode {
+    /// The current the grids let through, for control grid `vg` and screen `vs`.
+    pub fn emission(&self, vg: f64, vs: f64) -> f64 {
+        if vs <= 0.0 {
+            return 0.0;
+        }
+        let (soft, _) = softplus(self.kp * (1.0 / self.mu + vg / vs));
+        2.0 * power(vs / self.kp * soft, self.ex) / self.kg1
+    }
+
+    /// How much of it the plate collects at `vp`, and the slope: below the "knee", not all.
+    pub fn collect(&self, emission: f64, vp: f64) -> (f64, f64) {
+        if vp <= 0.0 {
+            return (0.0, 0.0);
+        }
+        let knee = vp / self.kvb;
+        (
+            emission * knee.atan(),
+            emission / (self.kvb * (1.0 + knee * knee)),
+        )
+    }
+
+    pub fn screen(&self, vg: f64, vs: f64) -> f64 {
+        power(vs / self.mu + vg, self.ex) / self.kg2
+    }
+}

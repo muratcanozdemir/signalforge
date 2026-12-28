@@ -14,6 +14,7 @@ const playable = [
   { name: "drums", kind: 7, note: 3, steps: true },
   { name: "guitar", kind: 8, note: 52 },
   { name: "overdrive", kind: 9, note: 52 },
+  { name: "tweed", kind: 11, note: 52 },
   // A sequencer: the note is one step of its pattern, not a key.
   { name: "acid", kind: 4, note: 36, steps: true },
 ];

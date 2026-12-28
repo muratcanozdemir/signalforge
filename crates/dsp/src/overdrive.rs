@@ -4,7 +4,7 @@
 use crate::circuit::{Circuit, GROUND};
 use crate::guitar::Guitar;
 use crate::instrument::{Controls, Instrument};
-use crate::resample::{Oversampler, TIMES};
+use crate::resample::Oversampler;
 
 const IN: usize = 1;
 const MINUS: usize = 2;
@@ -94,6 +94,9 @@ impl Tone {
     }
 }
 
+/// How much faster than the sound the clipper runs.
+const TIMES: usize = 4;
+
 /// The whole pedal, from volts in to volts out.
 pub struct Pedal {
     over: Oversampler,
@@ -104,7 +107,7 @@ pub struct Pedal {
 impl Pedal {
     pub fn new(sample_rate: f64) -> Self {
         Pedal {
-            over: Oversampler::default(),
+            over: Oversampler::new(TIMES),
             clipper: Clipper::new(sample_rate * TIMES as f64),
             tone: Tone::new(sample_rate),
         }
