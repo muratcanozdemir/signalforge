@@ -10,3 +10,4 @@
 - [4. Warm pad](04-warm-pad.md)
 - [5. Drawbar organ](05-drawbar-organ.md)
 - [6. Drum machine](06-drum-machine.md)
+- [7. Plucked guitar](07-plucked-guitar.md)
