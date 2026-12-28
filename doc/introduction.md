@@ -1,0 +1,13 @@
+# Signalforge
+
+Well-known synthesizer sounds and famous amps, built from scratch in Rust and played in your
+browser. Each page plays first, then takes the sound apart, down to the maths.
+
+The pages are **modelled on** the instruments they name. They have not been measured against the
+hardware, and they use none of its factory sounds.
+
+This is the music branch of [Waveguide](https://muratcanozdemir.github.io/waveguide/), which
+builds the telecommunications stack from the same signals. When a page needs Fourier series,
+filters or sampling in more depth, it links there.
+
+Sound starts only when you press a button. Begin with the volume low.

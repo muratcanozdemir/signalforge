@@ -1,3 +1,43 @@
 # Signalforge
 
-Well-known synthesizer sounds and famous amps, built from scratch in Rust and playable in the browser.
+Well-known synthesizer sounds and famous amps, built from scratch in Rust and playable in the
+browser.
+
+**Read and play:** <https://muratcanozdemir.github.io/signalforge/>
+
+## Pages
+
+| Page | What you get |
+|---|---|
+| [FM electric piano](https://muratcanozdemir.github.io/signalforge/01-electric-piano.html) | the DX7-style electric piano, and the FM behind it |
+
+Planned next: synth bass, acid line, warm pad, organ, drum machine and plucked guitar, then an
+overdrive pedal and tweed, British and chime amps.
+
+The pages are modelled on the instruments they name. They have not been measured against the
+hardware, and use none of its factory sounds. Product names belong to their owners.
+
+## Layout
+
+- `doc/`: the book (mdBook source); `doc/demo/` holds the player, the worklet and the styles
+- `crates/dsp/`: the sound, in plain Rust with no dependencies
+- `crates/web/`: the functions the browser calls
+- `scripts/`: the build and the checks
+
+## Build
+
+Needs Rust (the toolchain file picks the version), mdBook, mdbook-katex, Node 22 or later, and
+Google Chrome for the browser check.
+
+```sh
+cargo test                        # the sound, against closed forms
+scripts/build.sh                  # the book and the wasm module, into book/
+node scripts/test_wasm.mjs        # wasm against native, and speed
+node scripts/check_demos.mjs      # plays every page in headless Chrome
+node scripts/check_readme.mjs     # the README lists every page of the book
+python3 -m http.server -d book    # then open http://localhost:8000
+```
+
+## Licence
+
+Code: [MIT](LICENSE). Book text: [CC BY 4.0](LICENSE-book).
