@@ -1,6 +1,6 @@
 //! The output stage: two tubes pushing and pulling on a transformer, fed by a supply that sags.
 
-use crate::tubes::{P6L6, P6V6, Pentode, TWO_EL34, grid};
+use crate::tubes::{P6L6, P6V6, Pentode, TWO_EL34, TWO_EL84, grid};
 
 /// What sets one amp's output stage apart from another's.
 #[derive(Clone, Copy)]
@@ -80,6 +80,22 @@ pub const PLEXI_POWER: Stage = Stage {
     dropper: 200.0,
     preamp: 0.012,
     full: 450.0,
+};
+
+/// An AC30: four EL84s biased by one small cathode resistor, running hot.
+pub const VOX_POWER: Stage = Stage {
+    tube: TWO_EL84,
+    coupling: 0.1e-6,
+    leak: 220_000.0,
+    bias: 0.0,
+    cathode: Some((50.0, 250e-6)),
+    load: 1_000.0,
+    unloaded: 370.0,
+    rectifier: 150.0,
+    reservoir: 16e-6,
+    dropper: 200.0,
+    preamp: 0.006,
+    full: 270.0,
 };
 
 /// One output tube with the capacitor that brings it its signal.

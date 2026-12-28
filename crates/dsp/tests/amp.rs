@@ -1,12 +1,13 @@
 use std::f64::consts::TAU;
 
+use dsp::chime::Chime;
 use dsp::deluxe::{Deluxe, Front, Inverter};
 use dsp::fft::fft;
 use dsp::head::{BASSMAN, Design, Head, JTM45, PLEXI};
 use dsp::instrument::Instrument;
-use dsp::power::{BASSMAN_POWER, DELUXE, PushPull};
+use dsp::power::{BASSMAN_POWER, DELUXE, PushPull, VOX_POWER};
 use dsp::rig::{Rig, TONE_SOURCE};
-use dsp::tubes::{T12AX7, T12AY7};
+use dsp::tubes::{EL84, T12AX7, T12AY7};
 
 const RATE: f64 = 192_000.0;
 
@@ -377,4 +378,60 @@ fn the_heads_sound_the_same_at_the_pages_rate_as_at_a_much_higher_one() {
             }
         }
     }
+}
+
+/// The EL84 figures against its datasheet's usual operating point: 250 V on plate and screen and
+/// -7.3 V on the grid give 48 mA to the plate and 5.5 mA to the screen.
+#[test]
+fn the_el84_matches_its_datasheet_roughly() {
+    let (plate, _) = EL84.collect(EL84.emission(-7.3, 250.0), 250.0);
+    close(plate, 0.048, 0.25, "plate amps");
+    close(EL84.screen(-7.3, 250.0), 0.0055, 0.35, "screen amps");
+}
+
+/// Voltages written on the maker's drawings.
+#[test]
+fn the_chime_amp_rests_where_its_drawings_say() {
+    let amp = Chime::new(RATE);
+    let v = |c: &dsp::circuit::Circuit, node| c.voltage(node);
+    close(v(&amp.input.circuit, 4), 170.0, 0.2, "first plate");
+    close(v(&amp.boost.circuit, 4), 180.0, 0.2, "boost plate");
+    close(v(&amp.boost.circuit, 5), 180.0, 0.2, "follower");
+    let (a, b) = amp.inverter.plates();
+    close(a, 230.0, 0.2, "inverter plate");
+    close(b, 230.0, 0.2, "inverter other plate");
+    close(v(&amp.inverter.circuit, 4), 56.5, 0.2, "inverter cathodes");
+    let power = PushPull::new(VOX_POWER, RATE, a, b);
+    close(power.cathode_volts(), 10.0, 0.2, "output cathodes");
+}
+
+fn chime_gain(treble: f64, bass: f64, cut: f64, hz: f64) -> f64 {
+    let mut amp = Chime::new(RATE);
+    amp.set(0.4, treble, bass, cut);
+    let out: Vec<f64> = (0..38_400)
+        .map(|i| amp.advance(0.01 * sine(i, hz)))
+        .collect();
+    size_at(&out, hz) / 0.01
+}
+
+#[test]
+fn its_controls_do_what_their_names_say() {
+    // Turning treble up mostly takes lows and mids away, so it is the balance that moves.
+    let tilt = |treble| chime_gain(treble, 0.5, 0.0, 4000.0) / chime_gain(treble, 0.5, 0.0, 500.0);
+    assert!(tilt(0.9) > 2.0 * tilt(0.2), "{} {}", tilt(0.9), tilt(0.2));
+    assert!(chime_gain(0.5, 0.9, 0.0, 100.0) > 1.3 * chime_gain(0.5, 0.2, 0.0, 100.0));
+    assert!(chime_gain(0.5, 0.5, 1.0, 4000.0) < 0.6 * chime_gain(0.5, 0.5, 0.0, 4000.0));
+}
+
+#[test]
+fn a_cranked_chime_amp_stays_steady() {
+    let mut amp = Chime::new(96_000.0);
+    amp.set(1.0, 1.0, 1.0, 0.0);
+    for i in 0..19_200 {
+        let out = amp.advance(0.5 * sine(i, 220.0));
+        assert!(out.is_finite() && out.abs() < 2.0, "{i}: {out}");
+    }
+    let out: Vec<f64> = (0..96_000).map(|_| amp.advance(0.0)).collect();
+    let rest = out[72_000..].iter().fold(0.0_f64, |m, x| m.max(x.abs()));
+    assert!(rest < 0.01, "{rest}");
 }

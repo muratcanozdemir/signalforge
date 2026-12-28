@@ -4,6 +4,7 @@ pub mod acid;
 pub mod bass;
 pub mod bessel;
 pub mod cabinet;
+pub mod chime;
 pub mod chorus;
 pub mod circuit;
 pub mod delay;

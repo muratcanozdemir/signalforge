@@ -18,3 +18,4 @@
 - [9. Small tweed combo](09-tweed-deluxe.md)
 - [10. Big tweed combo](10-tweed-bassman.md)
 - [11. British stack](11-british-stack.md)
+- [12. Chime combo](12-chime.md)
