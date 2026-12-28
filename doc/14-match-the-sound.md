@@ -87,7 +87,7 @@ build your own chain, and see how close you get.
 3. **Play mine and score it** plays your chain with the same notes. A score of 80 counts as a match.
 
 Each round takes a moment to work out. Both sounds are played equally loud, so level does not
-count. The targets need no more than five stages at once, and the early ones only an amp. Best
+count. The first targets need only an amp; later ones need a pedal or effects too. Best
 scores stay in your browser.
 
 ## How the score works
@@ -95,7 +95,7 @@ scores stay in your browser.
 Each sound is cut into frames of a few hundredths of a second, and each frame's spectrum into 24
 bands of equal musical width. The level of every band of every frame, in decibels under the
 loudest, makes a picture of the sound. The score compares two pictures point by point. If they are
-\\( d \\) decibels apart on average,
+$d$ decibels apart on average,
 
 $$
 \text{score} = 100\, e^{-d / 5}
