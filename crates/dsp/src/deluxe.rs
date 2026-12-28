@@ -2,7 +2,7 @@
 //! output tubes and the power supply that feeds them.
 
 use crate::circuit::{Circuit, GROUND};
-use crate::power::PushPull;
+use crate::power::{DELUXE, PushPull};
 use crate::tubes::{T12AX7, T12AY7};
 
 /// The preamp's supply rail.
@@ -136,7 +136,7 @@ impl Deluxe {
         Deluxe {
             front,
             inverter,
-            power: PushPull::new(rate, a, b),
+            power: PushPull::new(DELUXE, rate, a, b),
         }
     }
 

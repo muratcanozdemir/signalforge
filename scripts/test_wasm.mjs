@@ -15,6 +15,7 @@ const playable = [
   { name: "guitar", kind: 8, note: 52 },
   { name: "overdrive", kind: 9, note: 52 },
   { name: "tweed", kind: 11, note: 52 },
+  { name: "bassman", kind: 12, note: 52 },
   // A sequencer: the note is one step of its pattern, not a key.
   { name: "acid", kind: 4, note: 36, steps: true },
 ];
@@ -47,6 +48,9 @@ for (const { name, kind, note, steps } of playable) {
     else wasm.note_on(note + i, 1);
   }
   const blocks = (2 * 48000) / 128;
+  // A second to warm up: the browser first runs a module with a quick, slow compiler and swaps
+  // in the fast one while it plays. The floor is for what comes after.
+  for (let i = 0; i < blocks / 2; i++) block(wasm);
   const began = performance.now();
   for (let i = 0; i < blocks; i++) block(wasm);
   const speed = 2000 / (performance.now() - began);

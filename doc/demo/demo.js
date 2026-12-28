@@ -184,6 +184,8 @@ const instruments = {
   tweed: { kind: 11, top: 8000, first: 40 },
   // The same rig with its source set to the test tone.
   "tweed-bench": { kind: 11, top: 8000, bench: () => [], preset: [[2, 4]] },
+  bassman: { kind: 12, top: 8000, first: 40 },
+  "bassman-bench": { kind: 12, top: 8000, bench: () => [], preset: [[2, 4]] },
   drums: { kind: 7, top: 16000, bench: () => [], grid: drumGrid },
 };
 

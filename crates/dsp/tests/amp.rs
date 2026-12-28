@@ -1,9 +1,10 @@
 use std::f64::consts::TAU;
 
+use dsp::bassman::Bassman;
 use dsp::deluxe::{Deluxe, Front, Inverter};
 use dsp::fft::fft;
 use dsp::instrument::Instrument;
-use dsp::power::PushPull;
+use dsp::power::{BASSMAN, DELUXE, PushPull};
 use dsp::rig::{Rig, TONE_SOURCE};
 use dsp::tubes::{T12AX7, T12AY7};
 
@@ -40,7 +41,7 @@ fn the_amp_rests_where_a_real_one_does() {
         0.2,
         "drop across the inverter's plate resistor",
     );
-    let power = PushPull::new(RATE, 200.0, 50.0);
+    let power = PushPull::new(DELUXE, RATE, 200.0, 50.0);
     close(power.supply_volts(), 370.0, 0.05, "B+");
     close(power.screen_volts(), 295.0, 0.05, "screens");
     close(power.cathode_volts(), 19.0, 0.15, "output cathodes");
@@ -93,7 +94,7 @@ fn the_inverter_gives_two_equal_and_opposite_signals() {
 
 #[test]
 fn the_supply_sags_when_driven_hard_and_recovers() {
-    let mut power = PushPull::new(RATE, 200.0, 50.0);
+    let mut power = PushPull::new(DELUXE, RATE, 200.0, 50.0);
     let idle = power.screen_volts();
     for i in 0..96_000 {
         let s = 19.0 * sine(i, 220.0);
@@ -137,7 +138,7 @@ fn louder_is_dirtier() {
 
 #[test]
 fn an_idle_amp_is_silent_and_a_slammed_one_stays_finite() {
-    let mut rig = Rig::new(48_000.0);
+    let mut rig = Rig::deluxe(48_000.0);
     let idle = (0..4800).fold(0.0_f64, |m, _| m.max(rig.advance().abs()));
     assert!(idle < 1e-3, "{idle}");
     rig.set(0, 1.0);
@@ -152,7 +153,7 @@ fn an_idle_amp_is_silent_and_a_slammed_one_stays_finite() {
 
 #[test]
 fn a_recording_is_played_in_a_loop() {
-    let mut rig = Rig::new(48_000.0);
+    let mut rig = Rig::deluxe(48_000.0);
     rig.set(2, 3.0);
     let room = rig.recording(100);
     for (i, x) in room.iter_mut().enumerate() {
@@ -161,4 +162,94 @@ fn a_recording_is_played_in_a_loop() {
     let out = (0..9600).fold(0.0_f64, |m, _| m.max(rig.advance().abs()));
     assert!(out > 0.01, "{out}");
     assert_eq!(rig.recording(1 << 30).len(), 60 * 48_000);
+}
+
+/// The voltages written on Fender's schematic, which allows 20% either way.
+#[test]
+fn the_bassman_rests_where_its_schematic_says() {
+    let amp = Bassman::new(RATE);
+    close(amp.input.circuit.voltage(4), 150.0, 0.2, "first plate");
+    close(amp.tone.circuit.voltage(4), 180.0, 0.2, "second plate");
+    close(amp.tone.circuit.voltage(5), 180.0, 0.2, "follower");
+    let (a, b) = amp.inverter.plates();
+    close(a, 235.0, 0.2, "inverter plate");
+    close(b, 230.0, 0.2, "inverter other plate");
+    // The sheet says 34, which cannot be squared with its own plate voltages: those mean 3.4 mA
+    // through a tail of about 15 kΩ. So this one gets more room.
+    close(
+        amp.inverter.circuit.voltage(4),
+        34.0,
+        0.25,
+        "inverter cathodes",
+    );
+    let power = PushPull::new(BASSMAN, RATE, a, b);
+    close(power.supply_volts(), 432.0, 0.05, "B+");
+    close(power.screen_volts(), 430.0, 0.05, "screens");
+}
+
+/// The size of `hz` in the second half of `out`, which holds a whole number of its cycles.
+fn size_at(out: &[f64], hz: f64) -> f64 {
+    let tail = &out[out.len() / 2..];
+    let (mut re, mut im) = (0.0, 0.0);
+    for (i, x) in tail.iter().enumerate() {
+        let (s, c) = (TAU * hz * i as f64 / RATE).sin_cos();
+        re += x * c;
+        im += x * s;
+    }
+    2.0 * f64::hypot(re, im) / tail.len() as f64
+}
+
+fn bassman_gain(knobs: [f64; 5], feedback: bool, hz: f64, volts: f64) -> f64 {
+    let mut amp = Bassman::new(RATE);
+    let [volume, treble, bass, middle, presence] = knobs;
+    amp.set(volume, treble, bass, middle, presence);
+    amp.set_feedback(feedback);
+    let out: Vec<f64> = (0..38_400)
+        .map(|i| amp.advance(volts * sine(i, hz)))
+        .collect();
+    size_at(&out, hz) / volts
+}
+
+#[test]
+fn each_tone_control_moves_its_own_part_of_the_range() {
+    let at =
+        |treble, bass, middle, hz| bassman_gain([0.4, treble, bass, middle, 0.3], true, hz, 0.01);
+    assert!(at(1.0, 0.5, 0.5, 4000.0) > 2.0 * at(0.0, 0.5, 0.5, 4000.0));
+    assert!(at(0.5, 1.0, 0.5, 100.0) > 1.5 * at(0.5, 0.1, 0.5, 100.0));
+    assert!(at(0.5, 0.5, 1.0, 600.0) > 1.3 * at(0.5, 0.5, 0.0, 600.0));
+}
+
+#[test]
+fn feedback_tames_the_gain_and_presence_gives_back_the_highs() {
+    let at =
+        |feedback, presence, hz| bassman_gain([0.3, 0.5, 0.5, 0.5, presence], feedback, hz, 0.01);
+    let (closed, open) = (at(true, 0.0, 1000.0), at(false, 0.0, 1000.0));
+    assert!(
+        open > 1.3 * closed && open < 8.0 * closed,
+        "{open} {closed}"
+    );
+    assert!(at(true, 1.0, 5000.0) > 1.2 * at(true, 0.0, 5000.0));
+}
+
+#[test]
+fn a_cranked_bassman_stays_steady() {
+    let mut amp = Bassman::new(RATE);
+    amp.set(1.0, 1.0, 1.0, 1.0, 1.0);
+    for i in 0..38_400 {
+        let out = amp.advance(0.5 * sine(i, 220.0));
+        assert!(out.is_finite() && out.abs() < 2.0, "{i}: {out}");
+    }
+    // And falls quiet again: the loop does not sing by itself.
+    let rest = (0..192_000)
+        .map(|_| amp.advance(0.0).abs())
+        .skip(180_000)
+        .fold(0.0, f64::max);
+    assert!(rest < 0.01, "{rest}");
+}
+
+#[test]
+fn the_tone_stack_dips_in_the_middle() {
+    let at = |hz| bassman_gain([0.4, 0.5, 0.5, 0.5, 0.3], true, hz, 0.01);
+    let (low, middle, high) = (at(100.0), at(500.0), at(4000.0));
+    assert!(middle < low && middle < high, "{low} {middle} {high}");
 }
