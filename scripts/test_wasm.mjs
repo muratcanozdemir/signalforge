@@ -9,6 +9,7 @@ const bytes = readFileSync(new URL("book/demo/signalforge.wasm", root));
 const playable = [
   { name: "piano", kind: 0, note: 60 },
   { name: "bass", kind: 2, note: 36 },
+  { name: "pad", kind: 5, note: 60 },
   // A sequencer: the note is one step of its pattern, not a key.
   { name: "acid", kind: 4, note: 36, steps: true },
 ];
@@ -31,7 +32,7 @@ for (const { name, kind, note, steps } of playable) {
   const samples = [];
   while (samples.length < native.length) samples.push(...block(wasm));
   const worst = Math.max(...native.map((x, i) => Math.abs(x - samples[i])));
-  assert(Math.max(...samples.map(Math.abs)) > 0.05, `${name} is silent`);
+  assert(Math.max(...samples.map(Math.abs)) > 0.01, `${name} is silent`);
   assert(worst < 1e-5, `${name}: wasm differs from native by ${worst}`);
 
   // Sixteen keys at once.

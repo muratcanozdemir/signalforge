@@ -3,6 +3,8 @@
 pub mod acid;
 pub mod bass;
 pub mod bessel;
+pub mod chorus;
+pub mod delay;
 pub mod envelope;
 pub mod fft;
 pub mod fm;
@@ -10,4 +12,5 @@ pub mod instrument;
 pub mod ladder;
 pub mod osc;
 pub mod output;
+pub mod pad;
 pub mod piano;
