@@ -4,7 +4,7 @@ class Signalforge extends AudioWorkletProcessor {
     super();
     const module = new WebAssembly.Module(options.processorOptions.wasm);
     this.wasm = new WebAssembly.Instance(module).exports;
-    this.wasm.init(sampleRate);
+    this.wasm.init(sampleRate, options.processorOptions.kind);
     this.port.onmessage = ({ data: [name, ...args] }) => this.wasm[name](...args);
   }
 

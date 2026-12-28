@@ -2,8 +2,9 @@ use dsp::bessel;
 use dsp::envelope::Envelope;
 use dsp::fft::fft;
 use dsp::fm::{Pair, index_limit};
+use dsp::instrument::{Instrument, frequency};
 use dsp::output::limit;
-use dsp::piano::{Control, Piano, VOICES, frequency};
+use dsp::piano::{Piano, VOICES};
 
 const RATE: f64 = 48_000.0;
 
@@ -131,8 +132,8 @@ fn playing_harder_is_brighter_and_louder() {
 #[test]
 fn more_notes_than_voices_reuse_them() {
     let mut piano = Piano::new(RATE);
-    piano.set(Control::Volume, 1.0);
-    piano.set(Control::Brightness, 2.0);
+    piano.set(5, 1.0);
+    piano.set(0, 2.0);
     for note in 0..=127 {
         piano.note_on(note, 1.0);
         assert!(play(&mut piano, 0.005).iter().all(|x| x.is_finite()));
@@ -143,7 +144,7 @@ fn more_notes_than_voices_reuse_them() {
 #[test]
 fn bad_values_are_ignored_or_silenced() {
     let mut piano = Piano::new(RATE);
-    piano.set(Control::Volume, f64::NAN);
+    piano.set(5, f64::NAN);
     piano.note_on(60, f64::NAN);
     piano.note_on(60, 0.5);
     assert!(play(&mut piano, 0.1).iter().all(|x| x.is_finite()));

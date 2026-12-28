@@ -2,44 +2,16 @@
 
 use crate::envelope::Envelope;
 use crate::fm::{Pair, index_limit};
+use crate::instrument::{Controls, Instrument, frequency};
 
 pub const VOICES: usize = 16;
 
-#[derive(Clone, Copy)]
-pub enum Control {
-    /// How hard the modulators push: 0 is pure sines, 1 the normal sound.
-    Brightness,
-    /// Level of the short metallic attack.
-    Tine,
-    /// Multiplies how long notes ring.
-    Sustain,
-    /// Detuning between the two bodies of a note, in cents.
-    Shimmer,
-    /// Depth of the amplitude wobble, 0 to 1.
-    Tremolo,
-    Volume,
-}
-
-impl Control {
-    pub const ALL: [Control; 6] = [
-        Control::Brightness,
-        Control::Tine,
-        Control::Sustain,
-        Control::Shimmer,
-        Control::Tremolo,
-        Control::Volume,
-    ];
-
-    fn range(self) -> (f64, f64) {
-        match self {
-            Control::Brightness => (0.0, 2.0),
-            Control::Tine => (0.0, 1.0),
-            Control::Sustain => (0.2, 3.0),
-            Control::Shimmer => (0.0, 20.0),
-            Control::Tremolo | Control::Volume => (0.0, 1.0),
-        }
-    }
-}
+const BRIGHTNESS: usize = 0;
+const TINE: usize = 1;
+const SUSTAIN: usize = 2;
+const SHIMMER: usize = 3;
+const TREMOLO: usize = 4;
+const VOLUME: usize = 5;
 
 #[derive(Clone, Copy, Default)]
 struct Voice {
@@ -61,13 +33,8 @@ struct Voice {
 pub struct Piano {
     sample_rate: f64,
     voices: [Voice; VOICES],
-    controls: [f64; Control::ALL.len()],
+    controls: Controls<6>,
     wobble: f64,
-}
-
-/// The frequency of a MIDI note number, with A4 (69) at 440 Hz.
-pub fn frequency(note: u8) -> f64 {
-    440.0 * 2.0_f64.powf((f64::from(note) - 69.0) / 12.0)
 }
 
 impl Piano {
@@ -75,24 +42,27 @@ impl Piano {
         Piano {
             sample_rate,
             voices: [Voice::default(); VOICES],
-            controls: [1.0, 0.5, 1.0, 4.0, 0.3, 0.5],
+            controls: Controls::new([
+                (0.0, 2.0, 1.0),  // brightness: how hard the modulators push
+                (0.0, 1.0, 0.5),  // tine: the short metallic attack
+                (0.2, 3.0, 1.0),  // sustain: multiplies how long notes ring
+                (0.0, 20.0, 4.0), // shimmer: detuning between the two bodies, cents
+                (0.0, 1.0, 0.3),  // tremolo depth
+                (0.0, 1.0, 0.5),  // volume
+            ]),
             wobble: 0.0,
         }
     }
 
-    pub fn set(&mut self, control: Control, value: f64) {
-        if value.is_finite() {
-            let (low, high) = control.range();
-            self.controls[control as usize] = value.clamp(low, high);
-        }
+    pub fn active_voices(&self) -> usize {
+        self.voices.iter().filter(|v| v.amp.active()).count()
     }
 
-    fn get(&self, control: Control) -> f64 {
-        self.controls[control as usize]
-    }
+    // ANCHOR: voice
+}
 
-    /// `velocity` is how hard the key was struck, above 0 and at most 1.
-    pub fn note_on(&mut self, note: u8, velocity: f64) {
+impl Instrument for Piano {
+    fn note_on(&mut self, note: u8, velocity: f64) {
         if !velocity.is_finite() || velocity <= 0.0 {
             return self.note_off(note);
         }
@@ -110,7 +80,7 @@ impl Piano {
                     .unwrap_or(0)
             });
         let rate = self.sample_rate;
-        let sustain = self.get(Control::Sustain);
+        let sustain = self.controls.get(SUSTAIN);
         let voice = &mut self.voices[slot];
         voice.note = note;
         voice.held = true;
@@ -123,7 +93,7 @@ impl Piano {
         voice.tine.strike(0.12, rate);
     }
 
-    pub fn note_off(&mut self, note: u8) {
+    fn note_off(&mut self, note: u8) {
         let rate = self.sample_rate;
         for voice in self.voices.iter_mut().filter(|v| v.held && v.note == note) {
             voice.held = false;
@@ -131,17 +101,15 @@ impl Piano {
         }
     }
 
-    pub fn active_voices(&self) -> usize {
-        self.voices.iter().filter(|v| v.amp.active()).count()
+    fn set(&mut self, control: usize, value: f64) {
+        self.controls.set(control, value);
     }
 
-    // ANCHOR: voice
-    /// The next sample. It can exceed ±1 on big chords: see [`crate::output::limit`].
-    pub fn advance(&mut self) -> f64 {
+    fn advance(&mut self) -> f64 {
         let rate = self.sample_rate;
-        let brightness = self.get(Control::Brightness);
-        let tine_level = self.get(Control::Tine);
-        let detune = 2.0_f64.powf(self.get(Control::Shimmer) / 1200.0);
+        let brightness = self.controls.get(BRIGHTNESS);
+        let tine_level = self.controls.get(TINE);
+        let detune = 2.0_f64.powf(self.controls.get(SHIMMER) / 1200.0);
         let mut sum = 0.0;
         for v in self.voices.iter_mut().filter(|v| v.amp.active()) {
             let (amp, bite, tine) = (v.amp.advance(), v.bite.advance(), v.tine.advance());
@@ -165,9 +133,9 @@ impl Piano {
         // ANCHOR_END: voice
         self.wobble = (self.wobble + 5.0 / rate).fract();
         let tremolo = 1.0
-            - self.get(Control::Tremolo)
+            - self.controls.get(TREMOLO)
                 * 0.5
                 * (1.0 - (std::f64::consts::TAU * self.wobble).cos());
-        0.7 * self.get(Control::Volume) * tremolo * sum
+        0.7 * self.controls.get(VOLUME) * tremolo * sum
     }
 }

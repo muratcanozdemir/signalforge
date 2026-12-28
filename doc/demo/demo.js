@@ -4,9 +4,8 @@ const here = (name) => new URL(name, import.meta.url);
 // Computer keys for one and a half octaves from middle C, as on a piano.
 const KEYS = ["a", "w", "s", "e", "d", "f", "t", "g", "y", "h", "u", "j", "k", "o", "l", "p", ";"];
 const BLACK = new Set([1, 3, 6, 8, 10]);
-const FIRST = 48; // C3
-const LAST = 84; // C6
 
+const keyboards = [];
 let loading;
 /** One audio context and one copy of the module for the page, made on the first click. */
 function load() {
@@ -25,12 +24,12 @@ function load() {
   return loading;
 }
 
-async function connect() {
+async function connect(kind) {
   const { context, wasm, maths } = await load();
   await context.resume();
   const node = new AudioWorkletNode(context, "signalforge", {
     outputChannelCount: [2],
-    processorOptions: { wasm },
+    processorOptions: { wasm, kind },
   });
   const analyser = new AnalyserNode(context, { fftSize: 8192, smoothingTimeConstant: 0.5 });
   node.connect(analyser).connect(context.destination);
@@ -109,7 +108,8 @@ function sliders(root, apply) {
   }
 }
 
-function keyboard(root, audio) {
+/** Three octaves of keys from `first`; the computer keys start an octave above it. */
+function keyboard(root, audio, first) {
   const board = document.createElement("div");
   board.className = "keys";
   const buttons = new Map();
@@ -121,7 +121,7 @@ function keyboard(root, audio) {
     audio.send("note_off", note);
     buttons.get(note).classList.remove("down");
   };
-  for (let note = FIRST; note <= LAST; note++) {
+  for (let note = first; note <= first + 36; note++) {
     const key = document.createElement("button");
     key.type = "button";
     key.className = BLACK.has(note % 12) ? "black" : "white";
@@ -138,6 +138,9 @@ function keyboard(root, audio) {
   }
   root.append(board);
 
+  keyboards.push(root);
+  keyboards.active = root;
+  root.addEventListener("pointerdown", () => (keyboards.active = root));
   const held = new Map();
   // Captured on the window, ahead of mdBook's own shortcuts (s opens its search).
   addEventListener(
@@ -145,12 +148,12 @@ function keyboard(root, audio) {
     (event) => {
       const index = KEYS.indexOf(event.key.toLowerCase());
       const typing = event.target.closest?.("input:not([type=range]), textarea, select");
-      if (index < 0 || typing || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (keyboards.active !== root || index < 0 || typing || event.ctrlKey || event.metaKey || event.altKey) return;
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat && !held.has(event.code)) {
-        held.set(event.code, 60 + index);
-        down(60 + index, 0.7);
+        held.set(event.code, first + 12 + index);
+        down(first + 12 + index, 0.7);
       }
     },
     true,
@@ -165,45 +168,61 @@ function keyboard(root, audio) {
   });
 }
 
+// The number is the one `init` takes in crates/web.
 const instruments = {
-  piano(root, audio) {
-    const apply = (input) => audio.send("set_control", Number(input.dataset.control), Number(input.value));
-    sliders(root, apply);
-    root.querySelectorAll("input[data-control]").forEach(apply);
-    keyboard(root, audio);
-    plot(root, audio, 8000, () => []);
-  },
-
-  lab(root, audio) {
-    const value = (name) => Number(root.querySelector(`[name=${name}]`).value);
-    let on = true;
-    const apply = () => audio.send("set_lab", Number(on), value("hz"), value("ratio"), value("index"));
-    sliders(root, apply);
-    const stop = document.createElement("button");
-    stop.type = "button";
-    stop.textContent = "Stop the tone";
-    stop.addEventListener("click", () => {
-      on = !on;
-      stop.textContent = on ? "Stop the tone" : "Play the tone";
-      apply();
-    });
-    root.append(stop);
-    apply();
-    // The squares are where the Bessel functions say each line should be.
-    plot(root, audio, 4000, () => {
-      if (!on) return [];
-      const lines = new Map();
-      for (let n = -20; n <= 20; n++) {
-        const hz = value("hz") * (1 + n * value("ratio"));
-        // A line below 0 Hz folds back with its sign flipped.
-        const amplitude = 0.2 * Math.sign(hz) * audio.maths.sideband(n, value("index"));
-        const at = Math.round(Math.abs(hz) * 100) / 100;
-        lines.set(at, (lines.get(at) ?? 0) + amplitude);
-      }
-      return [...lines].map(([hz, a]) => [hz, Math.abs(a)]).filter(([hz]) => hz > 0);
-    });
-  },
+  piano: { kind: 0, top: 8000, first: 48 },
+  "fm-bench": { kind: 1, top: 4000, bench: fmLines },
+  bass: { kind: 2, top: 4000, first: 36 },
+  "filter-bench": { kind: 3, top: 4000, bench: filterLines },
 };
+
+/** Where the Bessel functions say each line of the two-operator tone should be. */
+function fmLines(value, { maths }) {
+  const lines = new Map();
+  for (let n = -20; n <= 20; n++) {
+    const hz = value(1) * (1 + n * value(2));
+    // A line below 0 Hz folds back with its sign flipped.
+    const amplitude = 0.2 * Math.sign(hz) * maths.sideband(n, value(3));
+    const at = Math.round(Math.abs(hz) * 100) / 100;
+    lines.set(at, (lines.get(at) ?? 0) + amplitude);
+  }
+  return [...lines].map(([hz, a]) => [hz, Math.abs(a)]).filter(([hz]) => hz > 0);
+}
+
+/** A saw's harmonics, each multiplied by the filter's gain at that frequency. */
+function filterLines(value, { maths, context }) {
+  const lines = [];
+  for (let n = 1; n * value(1) < 4000; n++) {
+    const gain = maths.ladder_response(n * value(1), value(2), value(3), context.sampleRate);
+    lines.push([n * value(1), (0.25 * 2 * gain) / (Math.PI * n)]);
+  }
+  return lines;
+}
+
+function setUp(root, audio, { top, first, bench }) {
+  const inputs = [...root.querySelectorAll("input[data-control]")];
+  const apply = (input) => audio.send("set_control", Number(input.dataset.control), Number(input.value));
+  sliders(root, apply);
+  inputs.forEach(apply);
+  if (!bench) {
+    keyboard(root, audio, first);
+    plot(root, audio, top, () => []);
+    return;
+  }
+  let on = true;
+  const stop = document.createElement("button");
+  stop.type = "button";
+  stop.textContent = "Stop the tone";
+  stop.addEventListener("click", () => {
+    on = !on;
+    stop.textContent = on ? "Stop the tone" : "Play the tone";
+    audio.send("set_control", 0, Number(on));
+  });
+  root.append(stop);
+  const value = (control) => Number(root.querySelector(`input[data-control="${control}"]`).value);
+  // The squares are what theory predicts for each line.
+  plot(root, audio, top, () => (on ? bench(value, audio) : []));
+}
 
 for (const input of document.querySelectorAll(".synth input[type=range]")) {
   input.parentElement.querySelector("output").value = input.value;
@@ -215,7 +234,8 @@ for (const root of document.querySelectorAll(".synth")) {
     button.disabled = true;
     button.textContent = "Loading…";
     try {
-      instruments[root.dataset.instrument](root, await connect());
+      const instrument = instruments[root.dataset.instrument];
+      setUp(root, await connect(instrument.kind), instrument);
       button.remove();
       root.dataset.ready = "true";
     } catch (error) {
