@@ -20,9 +20,7 @@ browser.
 | [Small tweed combo](https://muratcanozdemir.github.io/signalforge/09-tweed-deluxe.html) | a Fender Deluxe 5E3-style valve amp, with your own recordings if you like |
 | [Big tweed combo](https://muratcanozdemir.github.io/signalforge/10-tweed-bassman.html) | a Fender Bassman 5F6-A-style amp, with its three tone controls and speaker feedback |
 | [British stack](https://muratcanozdemir.github.io/signalforge/11-british-stack.html) | Marshall JTM45 and "Plexi"-style heads |
-
-Planned next:
-a chime amp.
+| [Chime combo](https://muratcanozdemir.github.io/signalforge/12-chime.html) | a Vox AC30 Top Boost-style amp |
 
 The pages are modelled on the instruments they name. They have not been measured against the
 hardware, and use none of its factory sounds. Product names belong to their owners.

@@ -2,7 +2,8 @@
 
 use std::f64::consts::TAU;
 
-use crate::cabinet::{Cabinet, FOUR_TENS, FOUR_TWELVES, ONE_TWELVE, Voice};
+use crate::cabinet::{Cabinet, FOUR_TENS, FOUR_TWELVES, ONE_TWELVE, TWO_TWELVES, Voice};
+use crate::chime::Chime;
 use crate::deluxe::Deluxe;
 use crate::guitar::Guitar;
 use crate::head::{BASSMAN, Design, Head, JTM45, PLEXI};
@@ -37,6 +38,7 @@ const LONGEST: f64 = 60.0;
 pub enum Amp {
     Deluxe(Box<Deluxe>),
     Head(Box<Head>),
+    Chime(Box<Chime>),
 }
 
 impl Amp {
@@ -44,6 +46,7 @@ impl Amp {
         match self {
             Amp::Deluxe(amp) => amp.advance(volts),
             Amp::Head(amp) => amp.advance(volts),
+            Amp::Chime(amp) => amp.advance(volts),
         }
     }
 }
@@ -75,6 +78,11 @@ impl Rig {
 
     pub fn bassman(sample_rate: f64) -> Self {
         Rig::head(sample_rate, BASSMAN, FOUR_TENS)
+    }
+
+    pub fn chime(sample_rate: f64) -> Self {
+        let amp = Amp::Chime(Box::new(Chime::new(sample_rate * TIMES as f64)));
+        Rig::new(sample_rate, amp, TWO_TWELVES)
     }
 
     pub fn jtm45(sample_rate: f64) -> Self {
@@ -120,6 +128,8 @@ impl Rig {
         match &mut self.amp {
             Amp::Deluxe(amp) => amp.set(volume, treble),
             Amp::Head(amp) => amp.set(volume, treble, bass, middle, presence),
+            // The knob that is presence elsewhere is "cut" here.
+            Amp::Chime(amp) => amp.set(volume, treble, bass, presence),
         }
     }
 

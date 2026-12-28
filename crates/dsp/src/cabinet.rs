@@ -35,6 +35,14 @@ pub const FOUR_TWELVES: Voice = Voice {
     top: 4_500.0,
 };
 
+/// An open box with two 12-inch speakers of the old British kind, with a bright, forward top.
+pub const TWO_TWELVES: Voice = Voice {
+    low_cut: 75.0,
+    thump: 100.0,
+    bite: 3_000.0,
+    top: 6_000.0,
+};
+
 pub struct Cabinet {
     voice: Voice,
     low_cut: Svf,

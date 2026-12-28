@@ -116,6 +116,23 @@ pub const TWO_EL34: Pentode = Pentode {
     kvb: 24.0,
 };
 
+/// The small British output tube, from the figures in Koren's library, except `kg2`: theirs
+/// gives a quarter of the screen current in the datasheet, so it is set from that.
+pub const EL84: Pentode = Pentode {
+    mu: 21.29,
+    ex: 1.24,
+    kg1: 401.7,
+    kg2: 1155.0,
+    kp: 111.04,
+    kvb: 17.9,
+};
+/// Two side by side, as one.
+pub const TWO_EL84: Pentode = Pentode {
+    kg1: 200.85,
+    kg2: 577.5,
+    ..EL84
+};
+
 pub const P6V6: Pentode = Pentode {
     mu: 10.7,
     ex: 1.31,
