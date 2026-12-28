@@ -81,6 +81,8 @@ takes longer to change speed.
 {{#include ../crates/dsp/src/leslie.rs:leslie}}
 ```
 
+For why any repeating wave is a sum of sines, see Waveguide's chapter on [Fourier series](https://muratcanozdemir.github.io/waveguide/02-fourier-series.html).
+
 ## What is simpler than the real thing
 
 The wheels here are pure and exactly tuned; the real ones are slightly off, leak into each other,

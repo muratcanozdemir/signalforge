@@ -70,6 +70,8 @@ what the switch on a guitar chooses.
 {{#include ../crates/dsp/src/guitar.rs:pickup}}
 ```
 
+For what a spectrum is, for sounds that do not repeat, see Waveguide's chapter on [the Fourier transform](https://muratcanozdemir.github.io/waveguide/03-fourier-transform.html).
+
 ## What is simpler than the real thing
 
 No pickup coil resonance, no wood, no string stiffness, no sliding or bending, and the strings do

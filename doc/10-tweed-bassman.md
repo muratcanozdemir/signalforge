@@ -109,6 +109,8 @@ The output valves have a fixed negative voltage on their grids instead of a cath
 the supply has a lower resistance and more than twice the reservoir. It sags less, so notes hit
 harder.
 
+For what a frequency response can say about a tone stack, and why it cannot describe distortion, see Waveguide's chapter on [linear time-invariant systems](https://muratcanozdemir.github.io/waveguide/04-lti-systems.html).
+
 ## What is simpler than the real thing
 
 - The output transformer is ideal, and the speakers are a few filters chosen by hand.
