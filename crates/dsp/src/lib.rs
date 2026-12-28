@@ -15,6 +15,7 @@ pub mod envelope;
 pub mod fft;
 pub mod fm;
 pub mod fx;
+pub mod game;
 pub mod guitar;
 pub mod head;
 pub mod instrument;

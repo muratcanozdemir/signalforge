@@ -83,7 +83,8 @@ away.
 | Surf | guitar, big tweed, volume 0.3, tremolo depth 0.4, reverb level 0.6, reverb time 2.5 s |
 | Spinning organ | organ, small tweed, volume 0.5, rotating speaker fast |
 
-A chain has no reference recording: it is for sounds of your own.
+A chain has no reference recording: it is for sounds of your own. To test your ear against a set
+sound, [play the matching game](14-match-the-sound.md).
 
 ## Take it apart
 
@@ -99,7 +100,7 @@ reverb only add delayed copies, and come after, so that the copies stay clean.
 
 ### Tremolo
 
-A tremolo multiplies the sound by a slow wave of depth \\( d \\) and frequency \\( f \\):
+A tremolo multiplies the sound by a slow wave of depth $d$ and frequency $f$:
 
 $$
 y(t) = \left(1 - \frac{d}{2}\bigl(1 - \cos 2\pi f t\bigr)\right) x(t)
@@ -111,8 +112,8 @@ $$
 
 ### Echo
 
-An echo adds the sound of \\( T \\) seconds ago, fed back with gain \\( g < 1 \\), so the
-\\( n \\)th repeat has \\( g^{n-1} \\) of the first's size:
+An echo adds the sound of $T$ seconds ago, fed back with gain $g < 1$, so the
+$n$th repeat has $g^{n-1}$ of the first's size:
 
 ```rust,ignore
 {{#include ../crates/dsp/src/fx.rs:echo}}
@@ -122,8 +123,8 @@ An echo adds the sound of \\( T \\) seconds ago, fed back with gain \\( g < 1 \\
 
 A room returns thousands of echoes. Schroeder's trick is four delays that feed themselves, of
 lengths that share no simple ratio, followed by two "all-pass" filters that smear each echo into
-many without colouring it. A loop of \\( N \\) samples that must fade by 60 dB in
-\\( t_{60} \\) seconds needs the gain
+many without colouring it. A loop of $N$ samples that must fade by 60 dB in
+$t_{60}$ seconds needs the gain
 
 $$
 g = 10^{-3 N / (t_{60} f_s)}

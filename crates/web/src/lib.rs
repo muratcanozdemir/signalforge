@@ -9,6 +9,7 @@ use dsp::bass::{Bass, FilterBench};
 use dsp::chain::Chain;
 use dsp::drums::Drums;
 use dsp::fm::Bench;
+use dsp::game;
 use dsp::guitar::Guitar;
 use dsp::instrument::Instrument;
 use dsp::organ::Organ;
@@ -109,4 +110,79 @@ pub extern "C" fn sideband(n: i32, index: f64) -> f64 {
 #[unsafe(no_mangle)]
 pub extern "C" fn ladder_response(hz: f64, cutoff: f64, feedback: f64, sample_rate: f64) -> f64 {
     dsp::ladder::response(hz, cutoff, feedback, sample_rate)
+}
+
+/// The game's own state. It runs in a worker of its own, not in the audio thread.
+struct Game {
+    mine: game::Settings,
+    /// The target's sound and mine, left and right, as last rendered.
+    sounds: [[Vec<f32>; 2]; 2],
+    /// Which round and rate the target's sound is of: it need not be rendered twice.
+    rendered: Option<(u32, f64)>,
+    hint: u32,
+}
+
+thread_local! {
+    static GAME: RefCell<Game> = RefCell::new(Game {
+        mine: game::start(),
+        sounds: Default::default(),
+        rendered: None,
+        hint: 0,
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn game_set(control: u32, value: f64) {
+    GAME.with_borrow_mut(|g| {
+        if let (Some(slot), true) = (g.mine.get_mut(control as usize), value.is_finite()) {
+            *slot = value;
+        }
+    });
+}
+
+/// Renders target `round` and the player's attempt at it, and returns the score, or -1 for a
+/// round that does not exist.
+#[unsafe(no_mangle)]
+pub extern "C" fn game_play(round: u32, sample_rate: f64) -> f64 {
+    let Some(target) = game::TARGETS.get(round as usize) else {
+        return -1.0;
+    };
+    GAME.with_borrow_mut(|g| {
+        if g.rendered != Some((round, sample_rate)) {
+            g.sounds[0] = game::render(target, &game::settings(target), sample_rate);
+            g.rendered = Some((round, sample_rate));
+        }
+        g.sounds[1] = game::render(target, &g.mine, sample_rate);
+        let [theirs, mine] = &g.sounds;
+        let verdict = game::judge(theirs, mine, sample_rate);
+        g.hint = verdict.hint as u32;
+        verdict.score
+    })
+}
+
+/// The hint from the last `game_play`, numbered as `game::Hint` lists them.
+#[unsafe(no_mangle)]
+pub extern "C" fn game_hint() -> u32 {
+    GAME.with_borrow(|g| g.hint)
+}
+
+/// Where a rendered sound starts: `whose` 0 for the target and 1 for mine, `side` 0 or 1.
+#[unsafe(no_mangle)]
+pub extern "C" fn game_sound(whose: u32, side: u32) -> *const f32 {
+    GAME.with_borrow(|g| g.sounds[whose as usize & 1][side as usize & 1].as_ptr())
+}
+
+/// How many samples each rendered sound holds.
+#[unsafe(no_mangle)]
+pub extern "C" fn game_length() -> u32 {
+    GAME.with_borrow(|g| g.sounds[0][0].len() as u32)
+}
+
+/// One control of target `round`, for giving the answer away.
+#[unsafe(no_mangle)]
+pub extern "C" fn game_answer(round: u32, control: u32) -> f64 {
+    game::TARGETS
+        .get(round as usize)
+        .and_then(|t| game::settings(t).get(control as usize).copied())
+        .unwrap_or(0.0)
 }

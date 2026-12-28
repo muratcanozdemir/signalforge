@@ -100,6 +100,21 @@ try {
       await sleep(300);
       await run(`${root}.querySelector("button.start").click()`);
       await until("the sound to start", () => run(`${root}.dataset.ready === "true"`));
+      if (await run(`${root}.classList.contains("game")`)) {
+        // Render an attempt, then ask for the answer and check that it scores full marks.
+        const score = () =>
+          until(`a score on ${page}`, () => run(`${root}.querySelector(".result").value.match(/Score (\\d+)/)?.[1]`), 120000);
+        const mine = `${root}.querySelector('button[data-play="mine"]')`;
+        await run(`${mine}.click()`);
+        const before = Number(await score());
+        await run(`${root}.querySelector("button.answer").click()`);
+        await until("the answer", () => run(`!${mine}.disabled`));
+        await run(`${mine}.click()`);
+        const after = Number(await score());
+        assert(before < 80 && after === 100, `${page}: scored ${before}, then ${after} with the answer`);
+        console.log(`${page} #${i}: scored ${before}, then ${after}`);
+        continue;
+      }
       const playable = await run(`!!${root}.querySelector(".keys")`);
       // Switching on may thump. Wait for silence, so that what is heard next is the note.
       if (playable) await until(`quiet on ${page} #${i}`, () => run(`Number(${root}.dataset.peak) < 0.005`));
