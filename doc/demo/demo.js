@@ -178,6 +178,7 @@ const instruments = {
   acid: { kind: 4, top: 4000, bench: () => [], grid: sequencer },
   pad: { kind: 5, top: 4000, first: 48 },
   organ: { kind: 6, top: 4000, first: 48 },
+  drums: { kind: 7, top: 16000, bench: () => [], grid: drumGrid },
 };
 
 /** Where the Bessel functions say each line of the two-operator tone should be. */
@@ -240,6 +241,34 @@ function sequencer(root, audio) {
     grid.append(cell);
   });
   root.append(grid);
+}
+
+// In the order of the bits in crates/dsp/src/drums.rs.
+const DRUMS = ["kick", "snare", "closedHat", "openHat", "clap", "cowbell"];
+
+/** A row of sixteen boxes for each drum, ticked where its `data-` pattern has an x. */
+function drumGrid(root, audio) {
+  const table = document.createElement("table");
+  table.className = "drums";
+  const boxes = DRUMS.map((drum) => {
+    const name = drum.replace("Hat", " hat");
+    const row = table.insertRow();
+    row.insertCell().textContent = name;
+    return [...Array(16).keys()].map((i) => {
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = root.dataset[drum]?.[i] === "x";
+      box.setAttribute("aria-label", `${name}, step ${i + 1}`);
+      row.insertCell().append(box);
+      return box;
+    });
+  });
+  // Controls 16 and up are the steps: one bit for each drum.
+  const apply = (i) =>
+    audio.send("set_control", 16 + i, boxes.reduce((sum, row, bit) => sum + (row[i].checked << bit), 0));
+  for (let i = 0; i < 16; i++) apply(i);
+  table.addEventListener("change", (event) => apply(event.target.closest("td").cellIndex - 1));
+  root.append(table);
 }
 
 function setUp(root, audio, { top, first, bench, grid }) {
