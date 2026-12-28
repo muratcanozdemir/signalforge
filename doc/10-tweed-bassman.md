@@ -122,7 +122,8 @@ For what a frequency response can say about a tone stack, and why it cannot desc
   [the maker's schematic](https://robrobinette.com/images/Guitar/Bassman/5F6A_Annotated_Fender_Schematic.pdf)
   and fall within its 20%, except at the phase inverter's cathodes: about 42 V here against 34 V
   printed. The schematic's own plate voltages imply more than 34 V there.
-- Nothing has been compared with a circuit simulator or a real amplifier.
+- Nothing has been compared with a real amplifier. This amp's circuits have not been run in a
+  circuit simulator either; the same solver's answers for other circuits have.
 
 **The real thing is dangerous.** This amp's supply is over 400 volts, and it can stay charged
 after it is unplugged. This page is no guide to building or repairing one.

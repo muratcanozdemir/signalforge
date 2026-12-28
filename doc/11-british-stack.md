@@ -110,7 +110,10 @@ Read them beside the [Bassman's page](10-tweed-bassman.md), which explains each 
   [Rob Robinette's figures](https://robrobinette.com/How_the_Marshall_JCM800_Works.htm), except one
   inverter plate, 211 V against 175 V: the sheet's two matched triodes draw unequal currents.
   The JTM45 has no such check.
-- Nothing has been compared with a circuit simulator or a real amplifier.
+- The Plexi's second stage, tone stack and phase inverter (with the feedback loop open) agree with
+  the circuit simulator [ngspice](https://ngspice.sourceforge.io/) given the same valve formulas.
+  The rest of these amps has not been run in it, and nothing has been compared with a real
+  amplifier.
 
 **The real thing is dangerous.** These supplies are 400 to 500 volts, and stay charged after the
 amp is unplugged. This page is no guide to building or repairing one.

@@ -126,8 +126,11 @@ Read this before trusting your ears over a real one.
 - The second channel's controls, which interact with the first on a real 5E3, are left out, and
   the tone control is simplified.
 - The valve figures are published typical ones, not measured from any tube.
-- Nothing here has been compared with a circuit simulator or a real amplifier. The resting
-  voltages are checked against [published ones](https://robrobinette.com/How_The_5E3_Deluxe_Works.htm).
+- The preamp, phase inverter and output stage agree with the circuit simulator
+  [ngspice](https://ngspice.sourceforge.io/) given the same valve formulas and the same
+  simplifications. That checks the wiring and the arithmetic, not the formulas. Nothing has been
+  compared with a real amplifier. The resting voltages are checked against
+  [published ones](https://robrobinette.com/How_The_5E3_Deluxe_Works.htm).
 
 **The real thing is dangerous.** A valve amplifier holds several hundred volts, and its
 capacitors can stay charged after it is unplugged. This page is no guide to building or repairing

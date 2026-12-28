@@ -24,6 +24,8 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ngspice
+      - run: cargo test --locked --release -p dsp --test spice -- --ignored
 
   book:
     runs-on: ubuntu-latest

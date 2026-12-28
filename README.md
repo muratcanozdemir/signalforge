@@ -34,11 +34,12 @@ hardware, and use none of its factory sounds. Product names belong to their owne
 
 ## Build
 
-Needs Rust (the toolchain file picks the version), mdBook, mdbook-katex, Node 22 or later, and
-Google Chrome for the browser check.
+Needs Rust (the toolchain file picks the version), mdBook, mdbook-katex, Node 22 or later,
+Google Chrome for the browser check, and ngspice for the circuit comparison.
 
 ```sh
 cargo test                        # the sound, against closed forms
+cargo test --release -p dsp --test spice -- --ignored  # circuits against ngspice
 scripts/build.sh                  # the book and the wasm module, into book/
 node scripts/test_wasm.mjs        # wasm against native, and speed
 node scripts/check_demos.mjs      # plays every page in headless Chrome
