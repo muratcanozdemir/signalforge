@@ -22,6 +22,7 @@ browser.
 | [British stack](https://muratcanozdemir.github.io/signalforge/11-british-stack.html) | Marshall JTM45 and "Plexi"-style heads |
 | [Chime combo](https://muratcanozdemir.github.io/signalforge/12-chime.html) | a Vox AC30 Top Boost-style amp |
 | [Signal chain](https://muratcanozdemir.github.io/signalforge/13-signal-chain.html) | an instrument, the pedal, any of the amps and effects in one line, to make a sound of your own |
+| [Match the sound](https://muratcanozdemir.github.io/signalforge/14-match-the-sound.html) | a game: rebuild a hidden sound with the chain, and get a score |
 
 The pages are modelled on the instruments they name. They have not been measured against the
 hardware, and use none of its factory sounds. Product names belong to their owners.

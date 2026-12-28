@@ -339,6 +339,119 @@ function setUp(root, audio, { top, first, bench, grid, preset = [] }) {
   plot(root, audio, top, () => (on ? bench(value, audio) : []));
 }
 
+// In the order of `Hint` in crates/dsp/src/game.rs.
+const HINTS = [
+  "That is very close.",
+  "Yours is too bright.",
+  "Yours is too dark.",
+  "Yours has too much bass.",
+  "Yours has too little bass.",
+  "Yours rings on too long.",
+  "Yours dies away too soon.",
+  "Yours moves too much.",
+  "Yours moves too little.",
+  "The tone is about right overall. Listen to the grit and the detail.",
+];
+/** The score that counts as a match. */
+const MATCHED = 80;
+
+/** Best scores are kept in this browser only, and nothing breaks where it will not keep them. */
+const best = {
+  get(round) {
+    try {
+      return Number(localStorage.getItem(`signalforge-best-${round}`)) || 0;
+    } catch {
+      return 0;
+    }
+  },
+  set(round, score) {
+    try {
+      localStorage.setItem(`signalforge-best-${round}`, score);
+    } catch {
+      // Private windows may refuse.
+    }
+  },
+};
+
+/** The game renders its sounds in a worker, so that the page stays awake, and plays the result. */
+async function game(root) {
+  const context = new AudioContext();
+  await context.resume();
+  const worker = new Worker(here("game-worker.js"));
+  const waiting = [];
+  worker.onmessage = ({ data }) => waiting.shift().resolve(data);
+  worker.onerror = (event) => waiting.shift()?.reject(new Error(event.message));
+  const ask = (message) =>
+    new Promise((resolve, reject) => {
+      waiting.push({ resolve, reject });
+      worker.postMessage(message);
+    });
+
+  const round = root.querySelector("select.round");
+  const inputs = [...root.querySelectorAll("[data-control]")];
+  const result = root.querySelector(".result");
+  const buttons = [...root.querySelectorAll("button[data-play], button.answer")];
+  const revealed = new Set();
+  sliders(root, () => {});
+
+  let playing;
+  const play = (sides) => {
+    playing?.stop();
+    const sound = context.createBuffer(2, sides[0].length, context.sampleRate);
+    // Both are brought to the same loudest sample, so that neither wins by being louder.
+    const peak = sides.reduce((p, side) => side.reduce((q, x) => Math.max(q, Math.abs(x)), p), 1e-6);
+    sides.forEach((side, i) => sound.copyToChannel(side.map((x) => (0.7 * x) / peak), i));
+    playing = new AudioBufferSourceNode(context, { buffer: sound });
+    playing.connect(context.destination);
+    playing.start();
+    root.dataset.peak = peak;
+  };
+  const scoreLine = () => {
+    const top = best.get(round.value);
+    return top ? ` Best here: ${top}${top >= MATCHED ? ", matched" : ""}.` : "";
+  };
+  const busy = (on) => buttons.forEach((b) => (b.disabled = on));
+
+  round.addEventListener("change", () => (result.value = scoreLine().trim()));
+  for (const button of root.querySelectorAll("button[data-play]")) {
+    button.addEventListener("click", async () => {
+      busy(true);
+      result.value = "Working…";
+      try {
+        const settings = inputs.map((input) => [Number(input.dataset.control), Number(input.value)]);
+        const at = round.value;
+        const reply = await ask({ play: Number(at), rate: context.sampleRate, settings });
+        play(reply.sounds[button.dataset.play === "mine" ? 1 : 0]);
+        if (button.dataset.play === "mine") {
+          const score = Math.round(reply.score);
+          if (!revealed.has(at) && score > best.get(at)) best.set(at, score);
+          result.value = `Score ${score}. ${score >= MATCHED ? "Matched! " : ""}${HINTS[reply.hint]}${scoreLine()}`;
+        } else {
+          result.value = `This is the target.${scoreLine()}`;
+        }
+      } catch (error) {
+        result.value = `That did not work: ${error.message}`;
+        console.error(error);
+      }
+      busy(false);
+    });
+  }
+  root.querySelector("button.answer").addEventListener("click", async () => {
+    busy(true);
+    const controls = inputs.map((input) => Number(input.dataset.control));
+    const { values } = await ask({ answer: Number(round.value), controls });
+    inputs.forEach((input, i) => {
+      input.value = values[i];
+      input.dispatchEvent(new Event("input"));
+    });
+    revealed.add(round.value);
+    result.value = "The controls now show the target. Scores for this round no longer count.";
+    busy(false);
+  });
+  buttons.forEach((b) => (b.disabled = false));
+  result.value = scoreLine().trim();
+}
+
 for (const input of document.querySelectorAll(".synth input[type=range]")) {
   input.parentElement.querySelector("output").value = input.value;
 }
@@ -349,8 +462,12 @@ for (const root of document.querySelectorAll(".synth")) {
     button.disabled = true;
     button.textContent = "Loading…";
     try {
-      const instrument = instruments[root.dataset.instrument];
-      setUp(root, await connect(instrument.kind), instrument);
+      if (root.classList.contains("game")) {
+        await game(root);
+      } else {
+        const instrument = instruments[root.dataset.instrument];
+        setUp(root, await connect(instrument.kind), instrument);
+      }
       button.remove();
       root.dataset.ready = "true";
     } catch (error) {

@@ -83,7 +83,8 @@ away.
 | Surf | guitar, big tweed, volume 0.3, tremolo depth 0.4, reverb level 0.6, reverb time 2.5 s |
 | Spinning organ | organ, small tweed, volume 0.5, rotating speaker fast |
 
-A chain has no reference recording: it is for sounds of your own.
+A chain has no reference recording: it is for sounds of your own. To test your ear against a set
+sound, [play the matching game](14-match-the-sound.md).
 
 ## Take it apart
 

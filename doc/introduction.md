@@ -11,6 +11,6 @@ builds the telecommunications stack from the same signals. When a page needs Fou
 filters or sampling in more depth, it links there.
 
 The last part, [Put them together](13-signal-chain.md), chains them: that is how a sound of your
-own gets made.
+own gets made. [Match the sound](14-match-the-sound.md) turns that into a game.
 
 Sound starts only when you press a button. Begin with the volume low.
