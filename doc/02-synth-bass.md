@@ -91,6 +91,8 @@ notes that do not belong. Rounding the two samples beside each jump removes most
 The **envelope** opens the filter by some octaves when a key is struck, then lets it fall. Short
 decay gives a plucked funk bass; long decay gives a slow "waow". The filter moves, not the volume.
 
+For how filters are designed, see Waveguide's chapter on [filtering](https://muratcanozdemir.github.io/waveguide/05-filtering.html).
+
 ## What is simpler than the real thing
 
 The oscillators are ideal shapes and never drift, the envelope is our own, and the filter has one

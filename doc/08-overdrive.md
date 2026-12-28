@@ -97,6 +97,8 @@ rate is brought down:
 {{#include ../crates/dsp/src/resample.rs:oversample}}
 ```
 
+For why harmonics above half the sample rate come back as wrong notes, see Waveguide's chapter on [sampling](https://muratcanozdemir.github.io/waveguide/06-sampling.html).
+
 ## What is simpler than the real thing
 
 The op-amp is ideal, the input and output buffer transistors are left out, and the diode values are

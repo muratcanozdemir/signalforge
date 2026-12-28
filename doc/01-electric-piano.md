@@ -104,6 +104,8 @@ and the voices are mixed like this:
 Note that the code moves the *phase* of the carrier, which is what the DX7 does too. "FM" is the
 usual name.
 
+For what a sine and its phase are, see Waveguide's chapter on [signals and complex numbers](https://muratcanozdemir.github.io/waveguide/01-signals-and-complex-numbers.html).
+
 ## Exercises
 
 1. At which index does the carrier line first vanish? Find it by ear and plot, then look up the
