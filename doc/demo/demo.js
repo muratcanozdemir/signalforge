@@ -1,5 +1,6 @@
 // The controls, keyboard and plots. All the sound is computed by the wasm module.
-const here = (name) => new URL(name, import.meta.url);
+// The worklet and the module are fetched with this script's own version, so that they match it.
+const here = (name) => new URL(name + new URL(import.meta.url).search, import.meta.url);
 
 // Computer keys for one and a half octaves from middle C, as on a piano.
 const KEYS = ["a", "w", "s", "e", "d", "f", "t", "g", "y", "h", "u", "j", "k", "o", "l", "p", ";"];
