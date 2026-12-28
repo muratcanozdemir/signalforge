@@ -1,12 +1,14 @@
 //! A small circuit solver: modified nodal analysis, the trapezoidal rule for capacitors, and
-//! Newton's method for diodes.
+//! Newton's method for diodes and triodes.
 //!
 //! The linear parts are inverted once, and again only when a potentiometer moves. Each sample then
-//! needs a matrix times a vector, and Newton's method on the diode voltages alone.
+//! needs a matrix times a vector, and Newton's method on the voltages across those parts alone.
+
+use crate::tubes::{self, Triode};
 
 /// The most unknowns (node voltages and source currents) a circuit may have.
 const SIZE: usize = 16;
-/// The most diode pairs a circuit may have.
+/// The most ports a circuit may have. A diode pair takes one and a triode two.
 const PORTS: usize = 4;
 /// Node 0 is ground.
 pub const GROUND: usize = 0;
@@ -14,6 +16,14 @@ pub const GROUND: usize = 0;
 /// A silicon signal diode, 1N914: saturation current, and emission coefficient × thermal voltage.
 pub const DIODE_IS: f64 = 2.52e-9;
 pub const DIODE_NVT: f64 = 1.752 * 0.025_85;
+
+#[derive(Clone, Copy)]
+enum Device {
+    /// Two diodes side by side, facing opposite ways. One port.
+    Diodes,
+    /// Two ports: grid to cathode, then plate to cathode.
+    Triode(Triode),
+}
 
 enum Element {
     Resistor {
@@ -35,6 +45,12 @@ enum Element {
         out: usize,
         row: usize,
     },
+    /// A steady voltage from ground.
+    Supply {
+        node: usize,
+        row: usize,
+        volts: f64,
+    },
     /// The signal coming in, as a voltage from ground.
     Input {
         node: usize,
@@ -50,12 +66,17 @@ pub struct Circuit {
     /// The inverse of the linear part, out of date if `stale`.
     inverse: [[f64; SIZE]; SIZE],
     stale: bool,
-    /// The nodes each diode pair sits between.
+    devices: Vec<Device>,
+    /// The nodes each port sits between. Its current flows from the first to the second.
     ports: [(usize, usize); PORTS],
     count: usize,
+    /// The furthest each port's voltage may move in one Newton step.
+    limit: [f64; PORTS],
     /// The voltage each node gives up for an amp through each port.
     spread: [[f64; PORTS]; SIZE],
     across: [f64; PORTS],
+    /// And the sample before that, to guess the next from.
+    before: [f64; PORTS],
     /// How many volts an amp through one port takes off another.
     k: [[f64; PORTS]; PORTS],
 }
@@ -117,13 +138,16 @@ impl Circuit {
             step: 1.0 / rate,
             rows: nodes,
             elements: Vec::new(),
+            devices: Vec::new(),
             solution: [0.0; SIZE],
             inverse: [[0.0; SIZE]; SIZE],
             stale: true,
             ports: [(GROUND, GROUND); PORTS],
             count: 0,
+            limit: [0.0; PORTS],
             spread: [[0.0; PORTS]; SIZE],
             across: [0.0; PORTS],
+            before: [0.0; PORTS],
             k: [[0.0; PORTS]; PORTS],
         }
     }
@@ -165,11 +189,32 @@ impl Circuit {
         });
     }
 
-    pub fn diodes(&mut self, a: usize, b: usize) {
-        assert!(self.count < PORTS, "too many diodes");
+    /// A port from `a` to `b`, starting its search at `start` volts. Its voltage moves at most
+    /// `limit` in one step: too sharp a curve overshoots wildly.
+    fn port(&mut self, a: usize, b: usize, limit: f64, start: f64) {
+        assert!(self.count < PORTS, "too many nonlinear parts");
         self.ports[self.count] = (a, b);
+        self.limit[self.count] = limit;
+        self.across[self.count] = start;
+        self.before[self.count] = start;
         self.count += 1;
         self.stale = true;
+    }
+
+    pub fn diodes(&mut self, a: usize, b: usize) {
+        self.devices.push(Device::Diodes);
+        self.port(a, b, 0.1, 0.0);
+    }
+
+    pub fn triode(&mut self, tube: Triode, grid: usize, plate: usize, cathode: usize) {
+        self.devices.push(Device::Triode(tube));
+        self.port(grid, cathode, 0.5, -1.0);
+        self.port(plate, cathode, 20.0, 150.0);
+    }
+
+    pub fn supply(&mut self, node: usize, volts: f64) {
+        let row = self.row();
+        self.add(Element::Supply { node, row, volts });
     }
 
     pub fn op_amp(&mut self, plus: usize, minus: usize, out: usize) {
@@ -196,8 +241,22 @@ impl Circuit {
     }
 
     /// Builds and inverts the matrix of the linear parts.
-    fn prepare(&mut self) {
+    /// At `rest`, with nothing changing, capacitors pass no current.
+    fn prepare(&mut self, rest: bool) {
         let mut m: Matrix = [[0.0; SIZE]; SIZE];
+        // A hair of leakage, so that no node is left floating while capacitors are open. The
+        // rows that hold currents have none.
+        for (i, row) in m.iter_mut().enumerate() {
+            row[i] = 1e-9;
+        }
+        for element in &self.elements {
+            if let Element::OpAmp { row, .. }
+            | Element::Input { row, .. }
+            | Element::Supply { row, .. } = *element
+            {
+                m[row][row] = 0.0;
+            }
+        }
         // ANCHOR: stamp
         for element in &self.elements {
             match *element {
@@ -205,7 +264,9 @@ impl Circuit {
                 // Trapezoidal rule: over one step a capacitor looks like a resistor beside a
                 // current source that remembers the last step.
                 Element::Capacitor { a, b, farads, .. } => {
-                    conductance(&mut m, a, b, 2.0 * farads / self.step);
+                    if !rest {
+                        conductance(&mut m, a, b, 2.0 * farads / self.step);
+                    }
                 }
                 Element::OpAmp {
                     plus,
@@ -223,7 +284,7 @@ impl Circuit {
                         m[row][minus - 1] -= 1.0;
                     }
                 }
-                Element::Input { node, row } => {
+                Element::Input { node, row } | Element::Supply { node, row, .. } => {
                     m[node - 1][row] += 1.0;
                     m[row][node - 1] += 1.0;
                 }
@@ -255,89 +316,175 @@ impl Circuit {
                 self.k[p][q] = of(a) - of(b);
             }
         }
-        self.stale = false;
+        // The matrix built for rest is no use for moving.
+        self.stale = rest;
+    }
+
+    /// Each port's current at voltages `v`, and how it changes with each of them.
+    fn devices<const P: usize>(&self, v: &[f64; P]) -> ([f64; P], [[f64; P]; P]) {
+        let mut amps = [0.0; P];
+        let mut slope = [[0.0; P]; P];
+        let mut p = 0;
+        for device in &self.devices {
+            match *device {
+                Device::Diodes => {
+                    let exponent = (v[p] / DIODE_NVT).clamp(-40.0, 40.0);
+                    let (up, down) = (exponent.exp(), (-exponent).exp());
+                    amps[p] = DIODE_IS * (up - down);
+                    slope[p][p] = DIODE_IS / DIODE_NVT * (up + down);
+                    p += 1;
+                }
+                Device::Triode(tube) => {
+                    let (into_grid, by_grid) = tubes::grid(v[p]);
+                    let plate = tube.plate(v[p], v[p + 1]);
+                    (amps[p], slope[p][p]) = (into_grid, by_grid);
+                    amps[p + 1] = plate.amps;
+                    slope[p + 1][p] = plate.by_grid;
+                    slope[p + 1][p + 1] = plate.by_plate;
+                    p += 2;
+                }
+            }
+        }
+        (amps, slope)
+    }
+
+    /// Solves for the node voltages, given the sources in `known`.
+    fn solve(&mut self, known: &[f64; SIZE], tries: usize) -> [f64; SIZE] {
+        // The answer as it would be with the nonlinear parts taken out.
+        let n = self.rows;
+        let mut x = [0.0; SIZE];
+        for (value, row) in x.iter_mut().zip(&self.inverse).take(n) {
+            *value = row.iter().zip(known).take(n).map(|(a, b)| a * b).sum();
+        }
+
+        match self.count {
+            0 => {}
+            1 => self.newton::<1>(&mut x, tries),
+            2 => self.newton::<2>(&mut x, tries),
+            3 => self.newton::<3>(&mut x, tries),
+            _ => self.newton::<4>(&mut x, tries),
+        }
+        x
+    }
+
+    /// Takes off `x` what the `P` ports' currents do to it. The size is fixed when compiling,
+    /// which makes the small loops here far quicker.
+    fn newton<const P: usize>(&mut self, x: &mut [f64; SIZE], tries: usize) {
+        // ANCHOR: newton
+        // The parts draw currents that pull their own voltages down:
+        //     v = open − K · i(v)
+        // where `open` is the voltage with nothing drawn and K how much each amp takes off.
+        // Newton's method follows the tangent of i(v) to the answer.
+        let open: [f64; P] = std::array::from_fn(|p| {
+            let (a, b) = self.ports[p];
+            at(x, a) - at(x, b)
+        });
+        // Sound changes smoothly: start where the last two samples point.
+        let mut v: [f64; P] = std::array::from_fn(|p| {
+            let step = self.across[p] - self.before[p];
+            self.across[p] + step.clamp(-self.limit[p], self.limit[p])
+        });
+        let mut amps = [0.0; P];
+        for _ in 0..tries {
+            let slope;
+            (amps, slope) = self.devices(&v);
+            let mut matrix = [[0.0; P]; P];
+            let mut error = [0.0; P];
+            for p in 0..P {
+                error[p] = v[p] - open[p];
+                matrix[p][p] = 1.0;
+                for r in 0..P {
+                    error[p] += self.k[p][r] * amps[r];
+                    for q in 0..P {
+                        matrix[p][q] += self.k[p][r] * slope[r][q];
+                    }
+                }
+            }
+            let change = solve(matrix, error);
+            let mut done = true;
+            let mut taken = [0.0; P];
+            for p in 0..P {
+                taken[p] = change[p].clamp(-self.limit[p], self.limit[p]);
+                v[p] -= taken[p];
+                done &= change[p].abs() < 2e-3 * self.limit[p];
+            }
+            // Follow the tangent for this last small step too, rather than evaluate again.
+            for p in 0..P {
+                for q in 0..P {
+                    amps[p] -= slope[p][q] * taken[q];
+                }
+            }
+            if done {
+                break;
+            }
+        }
+        self.before = self.across;
+        self.across[..P].copy_from_slice(&v);
+        for (value, spread) in x.iter_mut().zip(&self.spread).take(self.rows) {
+            for p in 0..P {
+                *value -= spread[p] * amps[p];
+            }
+        }
+        // ANCHOR_END: newton
+    }
+
+    /// The right-hand sides set by the signal and the supplies.
+    fn sources(&self, input: f64) -> [f64; SIZE] {
+        let mut known = [0.0; SIZE];
+        for element in &self.elements {
+            match *element {
+                Element::Input { row, .. } => known[row] = input,
+                Element::Supply { row, volts, .. } => known[row] = volts,
+                _ => {}
+            }
+        }
+        known
+    }
+
+    /// Finds the voltages at which the circuit rests with `input` held, and charges the
+    /// capacitors to match, as if it had been switched on long ago.
+    pub fn settle(&mut self, input: f64) {
+        self.prepare(true);
+        let x = self.solve(&self.sources(input), 500);
+        self.solution = x;
+        self.before = self.across;
+        for element in &mut self.elements {
+            if let Element::Capacitor {
+                a, b, volts, amps, ..
+            } = element
+            {
+                *volts = at(&x, *a) - at(&x, *b);
+                *amps = 0.0;
+            }
+        }
     }
 
     /// Moves time on by one step with `input` volts applied.
     pub fn advance(&mut self, input: f64) {
         if self.stale {
-            self.prepare();
+            self.prepare(false);
         }
-        // The currents and voltages that are fixed before this sample is solved.
-        let mut known = [0.0; SIZE];
+        // The voltages and currents that are fixed before this sample is solved.
+        let mut known = self.sources(input);
         for element in &self.elements {
-            match *element {
-                Element::Capacitor {
-                    a,
-                    b,
-                    farads,
-                    volts,
-                    amps,
-                } => {
-                    let current = 2.0 * farads / self.step * volts + amps;
-                    if a != GROUND {
-                        known[a - 1] += current;
-                    }
-                    if b != GROUND {
-                        known[b - 1] -= current;
-                    }
+            if let Element::Capacitor {
+                a,
+                b,
+                farads,
+                volts,
+                amps,
+            } = *element
+            {
+                let current = 2.0 * farads / self.step * volts + amps;
+                if a != GROUND {
+                    known[a - 1] += current;
                 }
-                Element::Input { row, .. } => known[row] = input,
-                _ => {}
-            }
-        }
-        // The answer as it would be with the diodes taken out.
-        let n = self.rows;
-        let mut x = [0.0; SIZE];
-        for (value, row) in x.iter_mut().zip(&self.inverse).take(n) {
-            *value = row.iter().zip(&known).take(n).map(|(a, b)| a * b).sum();
-        }
-
-        // ANCHOR: newton
-        // The diodes draw a current that pulls their own voltage down:
-        //     v = open − K · i(v)
-        // where `open` is the voltage with no diodes and K how much an amp takes off it.
-        // Newton's method follows the tangent of i(v) to the answer, from the last sample's.
-        let ports = self.count;
-        let mut v = self.across;
-        let mut current = [0.0; PORTS];
-        for _ in 0..50 {
-            let mut error = [[0.0; PORTS + 1]; PORTS];
-            for p in 0..ports {
-                let (a, b) = self.ports[p];
-                error[p][PORTS] = v[p] - (at(&x, a) - at(&x, b));
-                error[p][p] = 1.0;
-            }
-            for q in 0..ports {
-                let exponent = (v[q] / DIODE_NVT).clamp(-40.0, 40.0);
-                let (up, down) = (exponent.exp(), (-exponent).exp());
-                current[q] = DIODE_IS * (up - down);
-                let slope = DIODE_IS / DIODE_NVT * (up + down);
-                for p in 0..ports {
-                    error[p][PORTS] += self.k[p][q] * current[q];
-                    error[p][q] += self.k[p][q] * slope;
+                if b != GROUND {
+                    known[b - 1] -= current;
                 }
             }
-            let change = solve(error, ports);
-            let mut moved = 0.0_f64;
-            for p in 0..ports {
-                // A tangent to an exponential overshoots wildly: limit each move.
-                v[p] -= change[p].clamp(-0.1, 0.1);
-                moved = moved.max(change[p].abs());
-            }
-            if moved < 1e-6 {
-                break;
-            }
         }
-        self.across = v;
-        for q in 0..ports {
-            let exponent = (v[q] / DIODE_NVT).clamp(-40.0, 40.0);
-            current[q] = DIODE_IS * (exponent.exp() - (-exponent).exp());
-            for (value, spread) in x.iter_mut().zip(&self.spread).take(n) {
-                *value -= spread[q] * current[q];
-            }
-        }
-        // ANCHOR_END: newton
+        let x = self.solve(&known, 30);
         self.solution = x;
 
         for element in &mut self.elements {
@@ -358,21 +505,33 @@ impl Circuit {
     }
 }
 
-/// Solves the first `n` of the small equations, with right-hand sides in the last column.
-fn solve(mut m: [[f64; PORTS + 1]; PORTS], n: usize) -> [f64; PORTS] {
-    // The diagonal is at least 1 and dominates, so no rows need exchanging.
-    for col in 0..n {
-        for row in col + 1..n {
-            let factor = m[row][col] / m[col][col];
-            for k in col..=PORTS {
-                m[row][k] -= factor * m[col][k];
+/// Solves a small system of equations by Gaussian elimination.
+fn solve<const N: usize>(mut m: [[f64; N]; N], mut rhs: [f64; N]) -> [f64; N] {
+    for col in 0..N {
+        // A valve's gain sits off the diagonal and can dwarf it, so take the largest pivot.
+        let mut pivot = col;
+        for row in col + 1..N {
+            if m[row][col].abs() > m[pivot][col].abs() {
+                pivot = row;
             }
         }
+        m.swap(col, pivot);
+        rhs.swap(col, pivot);
+        for row in col + 1..N {
+            let factor = m[row][col] / m[col][col];
+            for k in col..N {
+                m[row][k] -= factor * m[col][k];
+            }
+            rhs[row] -= factor * rhs[col];
+        }
     }
-    let mut x = [0.0; PORTS];
-    for row in (0..n).rev() {
-        let known: f64 = (row + 1..n).map(|k| m[row][k] * x[k]).sum();
-        x[row] = (m[row][PORTS] - known) / m[row][row];
+    let mut x = [0.0; N];
+    for row in (0..N).rev() {
+        let mut rest = rhs[row];
+        for k in row + 1..N {
+            rest -= m[row][k] * x[k];
+        }
+        x[row] = rest / m[row][row];
     }
     x
 }

@@ -5,7 +5,13 @@ class Signalforge extends AudioWorkletProcessor {
     const module = new WebAssembly.Module(options.processorOptions.wasm);
     this.wasm = new WebAssembly.Instance(module).exports;
     this.wasm.init(sampleRate, options.processorOptions.kind);
-    this.port.onmessage = ({ data: [name, ...args] }) => this.wasm[name](...args);
+    this.port.onmessage = ({ data: [name, ...args] }) => {
+      if (name !== "recording") return this.wasm[name](...args);
+      // The page sends at most a minute, which is what the module keeps.
+      const [samples] = args;
+      const start = this.wasm.recording(samples.length);
+      if (start) new Float32Array(this.wasm.memory.buffer, start, samples.length).set(samples);
+    };
   }
 
   process(_inputs, [output]) {

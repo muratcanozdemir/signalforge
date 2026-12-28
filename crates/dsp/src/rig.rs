@@ -1,0 +1,146 @@
+//! An amp with something plugged into it: a guitar, a keyboard, a recording or a test tone.
+
+use std::f64::consts::TAU;
+
+use crate::cabinet::Cabinet;
+use crate::deluxe::Deluxe;
+use crate::guitar::Guitar;
+use crate::instrument::{Controls, Instrument};
+use crate::organ::Organ;
+use crate::piano::Piano;
+use crate::resample::Oversampler;
+
+const VOLUME: usize = 0;
+const TONE: usize = 1;
+const SOURCE: usize = 2;
+const INPUT: usize = 3;
+const CABINET: usize = 4;
+const OUTPUT: usize = 5;
+const PITCH: usize = 6;
+
+pub const GUITAR: usize = 0;
+pub const PIANO: usize = 1;
+pub const ORGAN: usize = 2;
+pub const RECORDING: usize = 3;
+pub const TONE_SOURCE: usize = 4;
+
+/// How much faster than the sound the amp runs. Less than the pedal: a whole amp costs more.
+const TIMES: usize = 2;
+/// The longest recording kept, in seconds.
+const LONGEST: f64 = 60.0;
+
+pub struct Rig {
+    sample_rate: f64,
+    controls: Controls<7>,
+    guitar: Guitar,
+    piano: Piano,
+    organ: Organ,
+    recording: Vec<f32>,
+    at: usize,
+    phase: f64,
+    over: Oversampler,
+    amp: Deluxe,
+    cabinet: Cabinet,
+}
+
+impl Rig {
+    pub fn new(sample_rate: f64) -> Self {
+        let mut rig = Rig {
+            sample_rate,
+            controls: Controls::new([
+                (0.0, 1.0, 0.4),                // amp volume
+                (0.0, 1.0, 0.6),                // amp tone
+                (0.0, TONE_SOURCE as f64, 0.0), // source
+                (0.0, 2.0, 0.5),                // level into the jack, volts at full scale
+                (0.0, 1.0, 1.0),                // cabinet in
+                (0.0, 1.0, 0.5),                // room level
+                (40.0, 2000.0, 220.0),          // test tone pitch, Hz
+            ]),
+            guitar: Guitar::new(sample_rate),
+            piano: Piano::new(sample_rate),
+            organ: Organ::new(sample_rate),
+            recording: Vec::new(),
+            at: 0,
+            phase: 0.0,
+            over: Oversampler::new(TIMES),
+            amp: Deluxe::new(sample_rate * TIMES as f64),
+            cabinet: Cabinet::default(),
+        };
+        rig.amp.set(0.4, 0.6);
+        rig
+    }
+
+    fn source(&self) -> usize {
+        self.controls.get(SOURCE).round() as usize
+    }
+
+    fn keyboard(&mut self) -> Option<&mut dyn Instrument> {
+        match self.source() {
+            GUITAR => Some(&mut self.guitar),
+            PIANO => Some(&mut self.piano),
+            ORGAN => Some(&mut self.organ),
+            _ => None,
+        }
+    }
+
+    fn dry(&mut self) -> f64 {
+        match self.source() {
+            RECORDING => {
+                if self.recording.is_empty() {
+                    return 0.0;
+                }
+                let x = f64::from(self.recording[self.at % self.recording.len()]);
+                self.at = (self.at + 1) % self.recording.len();
+                if x.is_finite() {
+                    x.clamp(-1.0, 1.0)
+                } else {
+                    0.0
+                }
+            }
+            TONE_SOURCE => {
+                self.phase = (self.phase + self.controls.get(PITCH) / self.sample_rate).fract();
+                (TAU * self.phase).sin()
+            }
+            _ => self.keyboard().map_or(0.0, Instrument::advance),
+        }
+    }
+}
+
+impl Instrument for Rig {
+    fn note_on(&mut self, note: u8, velocity: f64) {
+        if let Some(source) = self.keyboard() {
+            source.note_on(note, velocity);
+        }
+    }
+
+    fn note_off(&mut self, note: u8) {
+        // Whichever was playing when the key went down.
+        self.guitar.note_off(note);
+        self.piano.note_off(note);
+        self.organ.note_off(note);
+    }
+
+    fn set(&mut self, control: usize, value: f64) {
+        self.controls.set(control, value);
+        self.amp
+            .set(self.controls.get(VOLUME), self.controls.get(TONE));
+    }
+
+    /// Room for a recording of `samples` at the context's rate, played over and over.
+    fn recording(&mut self, samples: usize) -> &mut [f32] {
+        let samples = samples.min((LONGEST * self.sample_rate) as usize);
+        self.recording = vec![0.0; samples];
+        self.at = 0;
+        &mut self.recording
+    }
+
+    fn advance(&mut self) -> f64 {
+        let volts = self.controls.get(INPUT) * self.dry();
+        let amp = &mut self.amp;
+        let mut out = self.over.advance(volts, |v| amp.advance(v));
+        if self.controls.get(CABINET) >= 0.5 {
+            out = self.cabinet.advance(out, self.sample_rate);
+        }
+        self.controls.get(OUTPUT) * out
+    }
+}

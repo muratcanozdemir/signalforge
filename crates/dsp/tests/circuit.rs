@@ -131,13 +131,13 @@ fn tone_control_moves_the_treble() {
 #[test]
 fn oversampling_passes_the_band_and_cuts_what_would_fold() {
     let through = |hz: f64| {
-        let mut over = Oversampler::default();
+        let mut over = Oversampler::new(4);
         gain(hz, 1.0, 48_000.0, |v| over.advance(v, |x| x))
     };
     assert!((through(1000.0) - 1.0).abs() < 0.01);
     assert!(through(10_000.0) > 0.9);
     // A 30 kHz tone made inside the fast part must not come back as 18 kHz.
-    let mut over = Oversampler::default();
+    let mut over = Oversampler::new(4);
     let mut n = 0.0;
     let mut leaked = 0.0_f64;
     for i in 0..4800 {

@@ -181,6 +181,9 @@ const instruments = {
   guitar: { kind: 8, top: 8000, first: 40 },
   overdrive: { kind: 9, top: 8000, first: 40 },
   "overdrive-bench": { kind: 10, top: 8000, bench: () => [] },
+  tweed: { kind: 11, top: 8000, first: 40 },
+  // The same rig with its source set to the test tone.
+  "tweed-bench": { kind: 11, top: 8000, bench: () => [], preset: [[2, 4]] },
   drums: { kind: 7, top: 16000, bench: () => [], grid: drumGrid },
 };
 
@@ -274,11 +277,39 @@ function drumGrid(root, audio) {
   root.append(table);
 }
 
-function setUp(root, audio, { top, first, bench, grid }) {
-  const inputs = [...root.querySelectorAll("input[data-control]")];
+/** Plays a file from the reader's own disk into the rig. Nothing is uploaded anywhere. */
+function loadRecording(root, audio) {
+  const input = root.querySelector("input.recording");
+  const source = root.querySelector("select[data-control]");
+  input?.addEventListener("change", async () => {
+    if (!input.files[0]) return;
+    try {
+      const sound = await audio.context.decodeAudioData(await input.files[0].arrayBuffer());
+      const samples = new Float32Array(Math.min(sound.length, 60 * sound.sampleRate));
+      for (let channel = 0; channel < sound.numberOfChannels; channel++) {
+        const data = sound.getChannelData(channel);
+        for (let i = 0; i < samples.length; i++) samples[i] += data[i] / sound.numberOfChannels;
+      }
+      audio.send("recording", samples);
+      source.value = "3";
+      source.dispatchEvent(new Event("change"));
+    } catch (error) {
+      input.setCustomValidity(`Could not read that file: ${error.message}`);
+      input.reportValidity();
+    }
+  });
+}
+
+function setUp(root, audio, { top, first, bench, grid, preset = [] }) {
+  const inputs = [...root.querySelectorAll("[data-control]")];
   const apply = (input) => audio.send("set_control", Number(input.dataset.control), Number(input.value));
   sliders(root, apply);
   inputs.forEach(apply);
+  for (const select of root.querySelectorAll("select[data-control]")) {
+    select.addEventListener("change", () => apply(select));
+  }
+  for (const [control, value] of preset) audio.send("set_control", control, value);
+  loadRecording(root, audio);
   grid?.(root, audio);
   if (!bench) {
     keyboard(root, audio, first);

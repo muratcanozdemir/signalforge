@@ -1,4 +1,4 @@
-//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid`, `pad`, `organ`, `drums`, `guitar` or `overdrive`.
+//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid`, `pad`, `organ`, `drums`, `guitar`, `overdrive` or `tweed`.
 
 use dsp::acid::{Acid, FIRST_STEP};
 use dsp::bass::Bass;
@@ -10,6 +10,7 @@ use dsp::output::limit;
 use dsp::overdrive::Overdrive;
 use dsp::pad::Pad;
 use dsp::piano::Piano;
+use dsp::rig::Rig;
 
 /// The instrument of that name, with something to play.
 fn instrument(name: &str) -> Box<dyn Instrument> {
@@ -45,6 +46,11 @@ fn instrument(name: &str) -> Box<dyn Instrument> {
             let mut pedal = Overdrive::new(RATE);
             pedal.note_on(52, 0.8);
             Box::new(pedal)
+        }
+        "tweed" => {
+            let mut rig = Rig::new(RATE);
+            rig.note_on(52, 0.8);
+            Box::new(rig)
         }
         "bass" => {
             let mut bass = Bass::new(RATE);
