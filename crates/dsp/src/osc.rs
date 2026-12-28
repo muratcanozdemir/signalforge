@@ -29,3 +29,10 @@ pub fn square(phase: f64, step: f64) -> f64 {
     naive + blep(phase, step) - blep((phase + 0.5).fract(), step)
 }
 // ANCHOR_END: blep
+
+/// A wave that is 1 for the first `width` of each cycle and −1 for the rest, less its average.
+pub fn pulse(phase: f64, step: f64, width: f64) -> f64 {
+    let naive = if phase < width { 1.0 } else { -1.0 };
+    let edges = blep(phase, step) - blep((phase + 1.0 - width).fract(), step);
+    naive + edges - (2.0 * width - 1.0)
+}

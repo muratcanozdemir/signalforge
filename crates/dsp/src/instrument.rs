@@ -8,6 +8,11 @@ pub trait Instrument {
     fn set(&mut self, control: usize, value: f64);
     /// The next sample, before [`crate::output::limit`].
     fn advance(&mut self) -> f64;
+    /// Left and right. Only instruments with width need to say otherwise.
+    fn advance_stereo(&mut self) -> (f64, f64) {
+        let x = self.advance();
+        (x, x)
+    }
 }
 
 /// The frequency of a MIDI note number, with A4 (69) at 440 Hz.

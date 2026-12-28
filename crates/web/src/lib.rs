@@ -9,14 +9,15 @@ use dsp::bass::{Bass, FilterBench};
 use dsp::fm::Bench;
 use dsp::instrument::Instrument;
 use dsp::output::limit;
+use dsp::pad::Pad;
 use dsp::piano::Piano;
 
-/// The size of the block that an AudioWorklet asks for.
+/// The size of the block that an AudioWorklet asks for. The output holds left, then right.
 const BLOCK: usize = 128;
 
 thread_local! {
     static INSTRUMENT: RefCell<Option<Box<dyn Instrument>>> = const { RefCell::new(None) };
-    static OUTPUT: RefCell<[f32; BLOCK]> = const { RefCell::new([0.0; BLOCK]) };
+    static OUTPUT: RefCell<[f32; 2 * BLOCK]> = const { RefCell::new([0.0; 2 * BLOCK]) };
 }
 
 fn with(f: impl FnOnce(&mut dyn Instrument)) {
@@ -35,6 +36,7 @@ pub extern "C" fn init(sample_rate: f64, kind: u32) {
         2 => Box::new(Bass::new(sample_rate)),
         3 => Box::new(FilterBench::new(sample_rate)),
         4 => Box::new(Acid::new(sample_rate)),
+        5 => Box::new(Pad::new(sample_rate)),
         _ => Box::new(Piano::new(sample_rate)),
     };
     INSTRUMENT.set(Some(instrument));
@@ -61,8 +63,10 @@ pub extern "C" fn render() -> *const f32 {
     OUTPUT.with_borrow_mut(|out| {
         out.fill(0.0);
         with(|instrument| {
-            for sample in out.iter_mut() {
-                *sample = limit(instrument.advance()) as f32;
+            let (left, right) = out.split_at_mut(BLOCK);
+            for (l, r) in left.iter_mut().zip(right) {
+                let (a, b) = instrument.advance_stereo();
+                (*l, *r) = (limit(a) as f32, limit(b) as f32);
             }
         });
         out.as_ptr()

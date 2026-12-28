@@ -10,11 +10,12 @@ class Signalforge extends AudioWorkletProcessor {
 
   process(_inputs, [output]) {
     const start = this.wasm.render();
-    // The view is rebuilt only if the module's memory has moved.
-    if (this.view?.buffer !== this.wasm.memory.buffer || this.view.byteOffset !== start) {
-      this.view = new Float32Array(this.wasm.memory.buffer, start, output[0].length);
+    const frames = output[0].length;
+    // The views are rebuilt only if the module's memory has moved. Left comes first, then right.
+    if (this.views?.[0].buffer !== this.wasm.memory.buffer || this.views[0].byteOffset !== start) {
+      this.views = [0, 1].map((side) => new Float32Array(this.wasm.memory.buffer, start + side * frames * 4, frames));
     }
-    for (const channel of output) channel.set(this.view);
+    output.forEach((channel, side) => channel.set(this.views[side % 2]));
     return true;
   }
 }

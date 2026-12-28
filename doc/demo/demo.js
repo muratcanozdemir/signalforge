@@ -176,6 +176,7 @@ const instruments = {
   bass: { kind: 2, top: 4000, first: 36 },
   "filter-bench": { kind: 3, top: 4000, bench: filterLines },
   acid: { kind: 4, top: 4000, bench: () => [], grid: sequencer },
+  pad: { kind: 5, top: 4000, first: 48 },
 };
 
 /** Where the Bessel functions say each line of the two-operator tone should be. */
