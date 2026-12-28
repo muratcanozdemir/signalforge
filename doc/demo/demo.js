@@ -1,0 +1,242 @@
+// The controls, keyboard and plots. All the sound is computed by the wasm module.
+const here = (name) => new URL(name, import.meta.url);
+
+// Computer keys for one and a half octaves from middle C, as on a piano.
+const KEYS = ["a", "w", "s", "e", "d", "f", "t", "g", "y", "h", "u", "j", "k", "o", "l", "p", ";"];
+const BLACK = new Set([1, 3, 6, 8, 10]);
+const FIRST = 48; // C3
+const LAST = 84; // C6
+
+let loading;
+/** One audio context and one copy of the module for the page, made on the first click. */
+function load() {
+  loading ??= (async () => {
+    const context = new AudioContext({ latencyHint: "interactive" });
+    const [wasm] = await Promise.all([
+      fetch(here("signalforge.wasm")).then((r) => {
+        if (!r.ok) throw new Error(`signalforge.wasm: ${r.status}`);
+        return r.arrayBuffer();
+      }),
+      context.audioWorklet.addModule(here("worklet.js")),
+    ]);
+    const { instance } = await WebAssembly.instantiate(wasm);
+    return { context, wasm, maths: instance.exports };
+  })();
+  return loading;
+}
+
+async function connect() {
+  const { context, wasm, maths } = await load();
+  await context.resume();
+  const node = new AudioWorkletNode(context, "signalforge", {
+    outputChannelCount: [2],
+    processorOptions: { wasm },
+  });
+  const analyser = new AnalyserNode(context, { fftSize: 8192, smoothingTimeConstant: 0.5 });
+  node.connect(analyser).connect(context.destination);
+  return { context, node, analyser, maths, send: (...message) => node.port.postMessage(message) };
+}
+
+function canvas(parent, label) {
+  const figure = document.createElement("figure");
+  const element = document.createElement("canvas");
+  element.width = 640;
+  element.height = 160;
+  element.setAttribute("aria-label", label);
+  const caption = document.createElement("figcaption");
+  caption.textContent = label;
+  figure.append(element, caption);
+  parent.append(figure);
+  return element.getContext("2d");
+}
+
+/** Draws the waveform and spectrum, and leaves the loudest sample on the element. */
+function plot(root, audio, top, marks) {
+  const scope = canvas(root, "Waveform");
+  const spectrum = canvas(root, `Spectrum, 0 to ${top / 1000} kHz, 80 dB from top to bottom`);
+  const wave = new Float32Array(audio.analyser.fftSize);
+  const levels = new Float32Array(audio.analyser.frequencyBinCount);
+  const draw = () => {
+    requestAnimationFrame(draw);
+    audio.analyser.getFloatTimeDomainData(wave);
+    audio.analyser.getFloatFrequencyData(levels);
+    const colour = getComputedStyle(root).color;
+    for (const c of [scope, spectrum]) {
+      c.clearRect(0, 0, c.canvas.width, c.canvas.height);
+      c.strokeStyle = c.fillStyle = colour;
+    }
+    let peak = 0;
+    for (const x of wave) peak = Math.max(peak, Math.abs(x));
+    root.dataset.peak = peak;
+
+    // Start the trace at an upward zero crossing, so that a steady tone stands still.
+    let from = 1;
+    while (from < wave.length / 2 && !(wave[from - 1] < 0 && wave[from] >= 0)) from++;
+    scope.beginPath();
+    for (let x = 0; x < scope.canvas.width; x++) {
+      const y = (0.5 - wave[from + x * 2] * 0.8) * scope.canvas.height;
+      x ? scope.lineTo(x, y) : scope.moveTo(x, y);
+    }
+    scope.stroke();
+
+    const { width, height } = spectrum.canvas;
+    const hzPerBin = audio.context.sampleRate / audio.analyser.fftSize;
+    spectrum.beginPath();
+    for (let x = 0; x < width; x++) {
+      const bin = Math.round((x / width) * (top / hzPerBin));
+      const y = Math.min(height, (-levels[bin] / 80) * height);
+      x ? spectrum.lineTo(x, y) : spectrum.moveTo(x, y);
+    }
+    spectrum.stroke();
+    for (const [hz, amplitude] of marks()) {
+      // The analyser's Blackman window reads a sine of amplitude A as 0.21 A.
+      const y = (-20 * Math.log10(0.21 * amplitude) / 80) * height;
+      if (y < height) spectrum.fillRect((hz / top) * width - 3, y - 3, 6, 6);
+    }
+  };
+  draw();
+}
+
+function sliders(root, apply) {
+  for (const input of root.querySelectorAll("input[type=range]")) {
+    const output = input.parentElement.querySelector("output");
+    const show = () => (output.value = input.value);
+    input.addEventListener("input", () => {
+      show();
+      apply(input);
+    });
+    show();
+  }
+}
+
+function keyboard(root, audio) {
+  const board = document.createElement("div");
+  board.className = "keys";
+  const buttons = new Map();
+  const down = (note, velocity) => {
+    audio.send("note_on", note, velocity);
+    buttons.get(note).classList.add("down");
+  };
+  const up = (note) => {
+    audio.send("note_off", note);
+    buttons.get(note).classList.remove("down");
+  };
+  for (let note = FIRST; note <= LAST; note++) {
+    const key = document.createElement("button");
+    key.type = "button";
+    key.className = BLACK.has(note % 12) ? "black" : "white";
+    key.setAttribute("aria-label", `note ${note}`);
+    key.addEventListener("pointerdown", (event) => {
+      const box = key.getBoundingClientRect();
+      // Lower on the key is harder, so that velocity can be played with a mouse.
+      down(note, 0.25 + 0.75 * Math.min(1, Math.max(0, (event.clientY - box.top) / box.height)));
+      key.setPointerCapture(event.pointerId);
+    });
+    for (const type of ["pointerup", "pointercancel"]) key.addEventListener(type, () => up(note));
+    buttons.set(note, key);
+    board.append(key);
+  }
+  root.append(board);
+
+  const held = new Map();
+  // Captured on the window, ahead of mdBook's own shortcuts (s opens its search).
+  addEventListener(
+    "keydown",
+    (event) => {
+      const index = KEYS.indexOf(event.key.toLowerCase());
+      const typing = event.target.closest?.("input:not([type=range]), textarea, select");
+      if (index < 0 || typing || event.ctrlKey || event.metaKey || event.altKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat && !held.has(event.code)) {
+        held.set(event.code, 60 + index);
+        down(60 + index, 0.7);
+      }
+    },
+    true,
+  );
+  addEventListener("keyup", (event) => {
+    if (held.has(event.code)) up(held.get(event.code));
+    held.delete(event.code);
+  });
+  addEventListener("blur", () => {
+    for (const note of buttons.keys()) up(note);
+    held.clear();
+  });
+}
+
+const instruments = {
+  piano(root, audio) {
+    const apply = (input) => audio.send("set_control", Number(input.dataset.control), Number(input.value));
+    sliders(root, apply);
+    root.querySelectorAll("input[data-control]").forEach(apply);
+    keyboard(root, audio);
+    plot(root, audio, 8000, () => []);
+  },
+
+  lab(root, audio) {
+    const value = (name) => Number(root.querySelector(`[name=${name}]`).value);
+    let on = true;
+    const apply = () => audio.send("set_lab", Number(on), value("hz"), value("ratio"), value("index"));
+    sliders(root, apply);
+    const stop = document.createElement("button");
+    stop.type = "button";
+    stop.textContent = "Stop the tone";
+    stop.addEventListener("click", () => {
+      on = !on;
+      stop.textContent = on ? "Stop the tone" : "Play the tone";
+      apply();
+    });
+    root.append(stop);
+    apply();
+    // The squares are where the Bessel functions say each line should be.
+    plot(root, audio, 4000, () => {
+      if (!on) return [];
+      const lines = new Map();
+      for (let n = -20; n <= 20; n++) {
+        const hz = value("hz") * (1 + n * value("ratio"));
+        // A line below 0 Hz folds back with its sign flipped.
+        const amplitude = 0.2 * Math.sign(hz) * audio.maths.sideband(n, value("index"));
+        const at = Math.round(Math.abs(hz) * 100) / 100;
+        lines.set(at, (lines.get(at) ?? 0) + amplitude);
+      }
+      return [...lines].map(([hz, a]) => [hz, Math.abs(a)]).filter(([hz]) => hz > 0);
+    });
+  },
+};
+
+for (const input of document.querySelectorAll(".synth input[type=range]")) {
+  input.parentElement.querySelector("output").value = input.value;
+}
+
+for (const root of document.querySelectorAll(".synth")) {
+  const button = root.querySelector("button.start");
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.textContent = "Loading…";
+    try {
+      instruments[root.dataset.instrument](root, await connect());
+      button.remove();
+      root.dataset.ready = "true";
+    } catch (error) {
+      button.textContent = `Sound could not start: ${error.message}`;
+      console.error(error);
+    }
+  });
+}
+
+// Reference recordings stay with their publisher: the player is loaded only when asked for.
+for (const clip of document.querySelectorAll(".clip")) {
+  const { video, start, end } = clip.dataset;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = `Play seconds ${start} to ${end} from YouTube`;
+  button.addEventListener("click", () => {
+    const frame = document.createElement("iframe");
+    frame.src = `https://www.youtube-nocookie.com/embed/${video}?start=${start}&end=${end}&autoplay=1`;
+    frame.allow = "autoplay; encrypted-media";
+    frame.title = "Reference recording";
+    button.replaceWith(frame);
+  });
+  clip.prepend(button);
+}

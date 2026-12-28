@@ -1,0 +1,14 @@
+[book]
+title = "Signalforge"
+description = "Well-known synthesizer sounds and famous amps, built from scratch in Rust"
+authors = ["Murat Can Ozdemir"]
+language = "en"
+src = "doc"
+
+[preprocessor.katex]
+
+[output.html]
+no-section-label = true
+site-url = "/signalforge/"
+git-repository-url = "https://github.com/muratcanozdemir/signalforge"
+edit-url-template = "https://github.com/muratcanozdemir/signalforge/edit/main/{path}"

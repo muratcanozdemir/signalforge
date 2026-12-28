@@ -1,0 +1,12 @@
+.synth { border: 1px solid var(--table-border-color); border-radius: 6px; padding: 1em; margin: 1em 0; }
+.synth label { display: inline-block; margin: 0 1em 0.5em 0; }
+.synth input[type=range] { vertical-align: middle; }
+.synth figure { margin: 0.5em 0; }
+.synth canvas { width: 100%; }
+.synth figcaption { font-size: 0.8em; opacity: 0.8; }
+.synth .keys { display: flex; height: 9em; margin: 0.5em 0; touch-action: none; user-select: none; }
+.synth .keys button { border: 1px solid #333; border-radius: 0 0 4px 4px; padding: 0; }
+.synth .keys .white { flex: 1; background: #fff; }
+.synth .keys .black { width: 2.6%; height: 60%; margin: 0 -1.3%; z-index: 1; background: #222; }
+.synth .keys button.down { background: #f0a030; }
+.clip iframe { width: 100%; max-width: 30em; aspect-ratio: 16 / 9; border: 0; }
