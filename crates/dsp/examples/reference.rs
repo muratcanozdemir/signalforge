@@ -1,8 +1,9 @@
-//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid` or `pad`.
+//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid`, `pad` or `organ`.
 
 use dsp::acid::{Acid, FIRST_STEP};
 use dsp::bass::Bass;
 use dsp::instrument::Instrument;
+use dsp::organ::Organ;
 use dsp::output::limit;
 use dsp::pad::Pad;
 use dsp::piano::Piano;
@@ -21,6 +22,11 @@ fn instrument(name: &str) -> Box<dyn Instrument> {
             let mut pad = Pad::new(RATE);
             pad.note_on(60, 0.8);
             Box::new(pad)
+        }
+        "organ" => {
+            let mut organ = Organ::new(RATE);
+            organ.note_on(60, 0.8);
+            Box::new(organ)
         }
         "bass" => {
             let mut bass = Bass::new(RATE);

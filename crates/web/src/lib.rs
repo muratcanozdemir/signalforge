@@ -8,6 +8,7 @@ use dsp::acid::Acid;
 use dsp::bass::{Bass, FilterBench};
 use dsp::fm::Bench;
 use dsp::instrument::Instrument;
+use dsp::organ::Organ;
 use dsp::output::limit;
 use dsp::pad::Pad;
 use dsp::piano::Piano;
@@ -37,6 +38,7 @@ pub extern "C" fn init(sample_rate: f64, kind: u32) {
         3 => Box::new(FilterBench::new(sample_rate)),
         4 => Box::new(Acid::new(sample_rate)),
         5 => Box::new(Pad::new(sample_rate)),
+        6 => Box::new(Organ::new(sample_rate)),
         _ => Box::new(Piano::new(sample_rate)),
     };
     INSTRUMENT.set(Some(instrument));

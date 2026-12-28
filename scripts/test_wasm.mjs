@@ -10,6 +10,7 @@ const playable = [
   { name: "piano", kind: 0, note: 60 },
   { name: "bass", kind: 2, note: 36 },
   { name: "pad", kind: 5, note: 60 },
+  { name: "organ", kind: 6, note: 60 },
   // A sequencer: the note is one step of its pattern, not a key.
   { name: "acid", kind: 4, note: 36, steps: true },
 ];

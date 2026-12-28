@@ -10,6 +10,8 @@ pub mod fft;
 pub mod fm;
 pub mod instrument;
 pub mod ladder;
+pub mod leslie;
+pub mod organ;
 pub mod osc;
 pub mod output;
 pub mod pad;

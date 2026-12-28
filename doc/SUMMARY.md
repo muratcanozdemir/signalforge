@@ -8,3 +8,4 @@
 - [2. Fat synth bass](02-synth-bass.md)
 - [3. Acid line](03-acid-line.md)
 - [4. Warm pad](04-warm-pad.md)
+- [5. Drawbar organ](05-drawbar-organ.md)
