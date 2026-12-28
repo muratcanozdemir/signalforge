@@ -17,7 +17,7 @@ const ATTACK: usize = 3;
 const RELEASE: usize = 4;
 const PWM: usize = 5;
 const SUB: usize = 6;
-const CHORUS: usize = 7;
+pub(crate) const CHORUS: usize = 7;
 const VOLUME: usize = 8;
 
 #[derive(Clone, Copy, Default)]

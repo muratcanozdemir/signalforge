@@ -190,6 +190,7 @@ const instruments = {
   chime: { kind: 15, top: 8000, first: 40 },
   "chime-bench": { kind: 15, top: 8000, bench: () => [], preset: [[2, 4]] },
   "bassman-bench": { kind: 12, top: 8000, bench: () => [], preset: [[2, 4]] },
+  chain: { kind: 16, top: 8000, first: 40 },
   drums: { kind: 7, top: 16000, bench: () => [], grid: drumGrid },
 };
 
@@ -297,7 +298,7 @@ function loadRecording(root, audio) {
         for (let i = 0; i < samples.length; i++) samples[i] += data[i] / sound.numberOfChannels;
       }
       audio.send("recording", samples);
-      source.value = "3";
+      source.value = input.dataset.source ?? "3";
       source.dispatchEvent(new Event("change"));
     } catch (error) {
       input.setCustomValidity(`Could not read that file: ${error.message}`);

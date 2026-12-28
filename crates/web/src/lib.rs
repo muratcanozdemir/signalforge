@@ -6,6 +6,7 @@ use std::cell::RefCell;
 
 use dsp::acid::Acid;
 use dsp::bass::{Bass, FilterBench};
+use dsp::chain::Chain;
 use dsp::drums::Drums;
 use dsp::fm::Bench;
 use dsp::guitar::Guitar;
@@ -52,6 +53,7 @@ pub extern "C" fn init(sample_rate: f64, kind: u32) {
         13 => Box::new(Rig::jtm45(sample_rate)),
         14 => Box::new(Rig::plexi(sample_rate)),
         15 => Box::new(Rig::chime(sample_rate)),
+        16 => Box::new(Chain::new(sample_rate)),
         _ => Box::new(Piano::new(sample_rate)),
     };
     INSTRUMENT.set(Some(instrument));

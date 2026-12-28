@@ -37,8 +37,8 @@ Play single strings and let them ring over one another.
 The Edge of U2 has long relied on
 [an AC30 Top Boost of 1964](https://www.musicradar.com/news/u2-edge-interview-rig-tour-guitars).
 *Pride (In the Name of Love)* (1984) is a well-known example of that playing. We could not confirm
-which amplifier was on this particular recording, and its echoes come from a pedal that is not
-modelled here.
+which amplifier was on this particular recording. Its echoes come from a pedal that is not
+modelled here, though the [signal chain](13-signal-chain.md) has a plain echo.
 
 <div class="clip" data-video="IsJOkVwdaQQ" data-start="0" data-end="20">
 <p><a href="https://www.youtube.com/watch?v=IsJOkVwdaQQ">Open the recording on YouTube</a></p>

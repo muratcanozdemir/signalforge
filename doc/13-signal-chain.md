@@ -1,0 +1,148 @@
+# Signal chain
+
+The sounds people remember are seldom one box. A guitar goes into a pedal, the pedal into an amp,
+and something is done to what comes out. Here the pieces of the earlier pages stand in one line.
+
+<link rel="stylesheet" href="demo/demo.css">
+<script type="module" src="demo/demo.js"></script>
+
+## Play it
+
+<div class="synth" data-instrument="chain">
+<button type="button" class="start">Start sound</button>
+<fieldset>
+<legend>1. Instrument</legend>
+<label>Play <select data-control="0">
+<option value="0">guitar</option>
+<option value="1">electric piano</option>
+<option value="2">organ</option>
+<option value="3">synth bass</option>
+<option value="4">pad</option>
+<option value="5">your recording</option>
+</select></label>
+<label>Recording <input type="file" class="recording" data-source="5" accept="audio/*"></label>
+<label>Strength <input type="range" data-control="1" min="0" max="2" step="0.05" value="0.5"> <output></output> V</label>
+</fieldset>
+<fieldset>
+<legend>2. Overdrive pedal</legend>
+<label>Pedal (out, in) <input type="range" data-control="2" min="0" max="1" step="1" value="0"> <output></output></label>
+<label>Drive <input type="range" data-control="3" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
+<label>Tone <input type="range" data-control="4" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
+<label>Level <input type="range" data-control="5" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
+</fieldset>
+<fieldset>
+<legend>3. Amp and speaker</legend>
+<label>Amp <select data-control="6">
+<option value="0">none</option>
+<option value="1" selected>small tweed</option>
+<option value="2">big tweed</option>
+<option value="3">JTM45</option>
+<option value="4">Plexi</option>
+<option value="5">chime</option>
+</select></label>
+<label>Volume <input type="range" data-control="7" min="0" max="1" step="0.05" value="0.4"> <output></output></label>
+<label>Treble <input type="range" data-control="8" min="0" max="1" step="0.05" value="0.6"> <output></output></label>
+<label>Bass <input type="range" data-control="9" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
+<label>Middle <input type="range" data-control="10" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
+<label>Presence or cut <input type="range" data-control="11" min="0" max="1" step="0.05" value="0.3"> <output></output></label>
+<label>Speaker (off, on) <input type="range" data-control="12" min="0" max="1" step="1" value="1"> <output></output></label>
+</fieldset>
+<fieldset>
+<legend>4. Effects</legend>
+<label>Chorus <select data-control="13">
+<option value="0">off</option>
+<option value="1">I</option>
+<option value="2">II</option>
+</select></label>
+<label>Rotating speaker <select data-control="14">
+<option value="0">off</option>
+<option value="1">slow</option>
+<option value="2">fast</option>
+</select></label>
+<label>Tremolo depth <input type="range" data-control="15" min="0" max="1" step="0.05" value="0"> <output></output></label>
+<label>Tremolo speed <input type="range" data-control="16" min="1" max="12" step="0.5" value="5"> <output></output> Hz</label>
+<label>Echo level <input type="range" data-control="17" min="0" max="1" step="0.05" value="0"> <output></output></label>
+<label>Echo time <input type="range" data-control="18" min="0.05" max="1" step="0.01" value="0.35"> <output></output> s</label>
+<label>Echo repeats <input type="range" data-control="19" min="0" max="0.9" step="0.05" value="0.35"> <output></output></label>
+<label>Reverb level <input type="range" data-control="20" min="0" max="1" step="0.05" value="0"> <output></output></label>
+<label>Reverb time <input type="range" data-control="21" min="0.3" max="4" step="0.1" value="1.5"> <output></output> s</label>
+<label>Room level <input type="range" data-control="22" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
+</fieldset>
+</div>
+
+Knobs an amp does not have do nothing: the small tweed has only volume and one tone control, here
+called treble, and the chime has no middle. On the chime the last knob is "cut", which takes treble
+away.
+
+## Four places to start
+
+| Sound | Settings |
+|---|---|
+| Clean and wide | guitar, chime, volume 0.3, chorus I, reverb level 0.3 |
+| Pushed lead | guitar, pedal in with drive 0.7, Plexi, volume 0.6, echo level 0.4, echo time 0.38 s |
+| Surf | guitar, big tweed, volume 0.3, tremolo depth 0.4, reverb level 0.6, reverb time 2.5 s |
+| Spinning organ | organ, small tweed, volume 0.5, rotating speaker fast |
+
+A chain has no reference recording: it is for sounds of your own.
+
+## Take it apart
+
+### The order
+
+```rust,ignore
+{{#include ../crates/dsp/src/chain.rs:chain}}
+```
+
+Order matters where a stage bends the wave. The pedal and the amp distort, so what goes into them
+decides what comes out: a chord into distortion grows new notes between the old ones. Echo and
+reverb only add delayed copies, and come after, so that the copies stay clean.
+
+### Tremolo
+
+A tremolo multiplies the sound by a slow wave of depth \\( d \\) and frequency \\( f \\):
+
+$$
+y(t) = \left(1 - \frac{d}{2}\bigl(1 - \cos 2\pi f t\bigr)\right) x(t)
+$$
+
+```rust,ignore
+{{#include ../crates/dsp/src/fx.rs:tremolo}}
+```
+
+### Echo
+
+An echo adds the sound of \\( T \\) seconds ago, fed back with gain \\( g < 1 \\), so the
+\\( n \\)th repeat has \\( g^{n-1} \\) of the first's size:
+
+```rust,ignore
+{{#include ../crates/dsp/src/fx.rs:echo}}
+```
+
+### Reverb
+
+A room returns thousands of echoes. Schroeder's trick is four delays that feed themselves, of
+lengths that share no simple ratio, followed by two "all-pass" filters that smear each echo into
+many without colouring it. A loop of \\( N \\) samples that must fade by 60 dB in
+\\( t_{60} \\) seconds needs the gain
+
+$$
+g = 10^{-3 N / (t_{60} f_s)}
+$$
+
+```rust,ignore
+{{#include ../crates/dsp/src/fx.rs:reverb}}
+```
+
+## What is simpler than the real thing
+
+- A pedal's output and an amp's input load each other. Here each stage hands the next a voltage.
+- One speaker goes with each amp, and it cannot be swapped.
+- Tremolo, echo and reverb are plain digital effects, not models of any unit. Old amps had spring
+  reverb and tape echo, which sound different.
+
+## Exercises
+
+1. Put the reverb's level up with the amp at none, then on the Plexi. Why would a reverb in front
+   of a distorting amp turn to mud?
+2. Set the echo time so that repeats fall between your notes, at a steady four notes a second.
+3. Make all four comb lengths 30 ms in `fx.rs`. What does the reverb sound like, and why?

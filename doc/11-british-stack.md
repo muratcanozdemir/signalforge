@@ -75,7 +75,8 @@ revalued, and four large output valves give far more power. Because little bass 
 driven hard without turning to mud.
 
 *Eruption* (1978) was [played through a 1968 Super Lead](https://en.wikipedia.org/wiki/Eruption_(instrumental)),
-along with effects, a phaser and echoes, that are not modelled here.
+along with effects, a phaser and echoes. The phaser is not modelled here; the
+[signal chain](13-signal-chain.md) has a plain echo.
 
 <div class="clip" data-video="M4Czx8EWXb0" data-start="0" data-end="20">
 <p><a href="https://www.youtube.com/watch?v=M4Czx8EWXb0">Open the recording on YouTube</a></p>

@@ -30,7 +30,7 @@ pub const RECORDING: usize = 3;
 pub const TONE_SOURCE: usize = 4;
 
 /// How much faster than the sound the amp runs. Less than the pedal: a whole amp costs more.
-const TIMES: usize = 2;
+pub(crate) const TIMES: usize = 2;
 /// The longest recording kept, in seconds.
 const LONGEST: f64 = 60.0;
 
@@ -42,11 +42,65 @@ pub enum Amp {
 }
 
 impl Amp {
-    fn advance(&mut self, volts: f64) -> f64 {
+    /// Every amp with its speaker, running at `TIMES` the sound's rate, in the order of the pages.
+    pub(crate) fn all(sample_rate: f64) -> [(Amp, Cabinet); 5] {
+        let fast = sample_rate * TIMES as f64;
+        let head = |design| Amp::Head(Box::new(Head::new(design, fast)));
+        [
+            (Amp::Deluxe(Box::new(Deluxe::new(fast))), ONE_TWELVE),
+            (head(BASSMAN), FOUR_TENS),
+            (head(JTM45), FOUR_TWELVES),
+            (head(PLEXI), FOUR_TWELVES),
+            (Amp::Chime(Box::new(Chime::new(fast))), TWO_TWELVES),
+        ]
+        .map(|(amp, voice)| (amp, Cabinet::new(voice)))
+    }
+
+    /// Volume, treble, bass, middle and presence, as far as the amp has them.
+    pub(crate) fn set(&mut self, [volume, treble, bass, middle, presence]: [f64; 5]) {
+        match self {
+            Amp::Deluxe(amp) => amp.set(volume, treble),
+            Amp::Head(amp) => amp.set(volume, treble, bass, middle, presence),
+            // The knob that is presence elsewhere is "cut" here.
+            Amp::Chime(amp) => amp.set(volume, treble, bass, presence),
+        }
+    }
+
+    pub(crate) fn advance(&mut self, volts: f64) -> f64 {
         match self {
             Amp::Deluxe(amp) => amp.advance(volts),
             Amp::Head(amp) => amp.advance(volts),
             Amp::Chime(amp) => amp.advance(volts),
+        }
+    }
+}
+
+/// A recording of the player's own, played round and round.
+#[derive(Default)]
+pub(crate) struct Recording {
+    samples: Vec<f32>,
+    at: usize,
+}
+
+impl Recording {
+    /// Empties it and makes room for `samples`, to be filled by the caller.
+    pub(crate) fn room(&mut self, samples: usize, sample_rate: f64) -> &mut [f32] {
+        let samples = samples.min((LONGEST * sample_rate) as usize);
+        self.samples = vec![0.0; samples];
+        self.at = 0;
+        &mut self.samples
+    }
+
+    pub(crate) fn advance(&mut self) -> f64 {
+        if self.samples.is_empty() {
+            return 0.0;
+        }
+        let x = f64::from(self.samples[self.at % self.samples.len()]);
+        self.at = (self.at + 1) % self.samples.len();
+        if x.is_finite() {
+            x.clamp(-1.0, 1.0)
+        } else {
+            0.0
         }
     }
 }
@@ -57,8 +111,7 @@ pub struct Rig {
     guitar: Guitar,
     piano: Piano,
     organ: Organ,
-    recording: Vec<f32>,
-    at: usize,
+    recording: Recording,
     phase: f64,
     over: Oversampler,
     amp: Amp,
@@ -111,8 +164,7 @@ impl Rig {
             guitar: Guitar::new(sample_rate),
             piano: Piano::new(sample_rate),
             organ: Organ::new(sample_rate),
-            recording: Vec::new(),
-            at: 0,
+            recording: Recording::default(),
             phase: 0.0,
             over: Oversampler::new(TIMES),
             amp,
@@ -123,14 +175,8 @@ impl Rig {
     }
 
     fn turn_knobs(&mut self) {
-        let [volume, treble, bass, middle, presence] =
-            [VOLUME, TONE, BASS, MIDDLE, PRESENCE].map(|c| self.controls.get(c));
-        match &mut self.amp {
-            Amp::Deluxe(amp) => amp.set(volume, treble),
-            Amp::Head(amp) => amp.set(volume, treble, bass, middle, presence),
-            // The knob that is presence elsewhere is "cut" here.
-            Amp::Chime(amp) => amp.set(volume, treble, bass, presence),
-        }
+        let knobs = [VOLUME, TONE, BASS, MIDDLE, PRESENCE].map(|c| self.controls.get(c));
+        self.amp.set(knobs);
     }
 
     fn source(&self) -> usize {
@@ -148,18 +194,7 @@ impl Rig {
 
     fn dry(&mut self) -> f64 {
         match self.source() {
-            RECORDING => {
-                if self.recording.is_empty() {
-                    return 0.0;
-                }
-                let x = f64::from(self.recording[self.at % self.recording.len()]);
-                self.at = (self.at + 1) % self.recording.len();
-                if x.is_finite() {
-                    x.clamp(-1.0, 1.0)
-                } else {
-                    0.0
-                }
-            }
+            RECORDING => self.recording.advance(),
             TONE_SOURCE => {
                 self.phase = (self.phase + self.controls.get(PITCH) / self.sample_rate).fract();
                 (TAU * self.phase).sin()
@@ -191,12 +226,8 @@ impl Instrument for Rig {
         }
     }
 
-    /// Room for a recording of `samples` at the context's rate, played over and over.
     fn recording(&mut self, samples: usize) -> &mut [f32] {
-        let samples = samples.min((LONGEST * self.sample_rate) as usize);
-        self.recording = vec![0.0; samples];
-        self.at = 0;
-        &mut self.recording
+        self.recording.room(samples, self.sample_rate)
     }
 
     fn advance(&mut self) -> f64 {
