@@ -47,7 +47,8 @@ pub extern "C" fn init(sample_rate: f64, kind: u32) {
         8 => Box::new(Guitar::new(sample_rate)),
         9 => Box::new(Overdrive::new(sample_rate)),
         10 => Box::new(OverdriveBench::new(sample_rate)),
-        11 => Box::new(Rig::new(sample_rate)),
+        11 => Box::new(Rig::deluxe(sample_rate)),
+        12 => Box::new(Rig::bassman(sample_rate)),
         _ => Box::new(Piano::new(sample_rate)),
     };
     INSTRUMENT.set(Some(instrument));

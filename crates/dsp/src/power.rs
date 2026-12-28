@@ -1,21 +1,62 @@
-//! The output stage: two 6V6 tubes pushing and pulling on a transformer, biased by a shared
-//! cathode resistor, and fed by a supply that sags.
+//! The output stage: two tubes pushing and pulling on a transformer, fed by a supply that sags.
 
-use crate::tubes::{P6V6, grid};
+use crate::tubes::{P6L6, P6V6, Pentode, grid};
 
-const COUPLING: f64 = 0.1e-6;
-const GRID_LEAK: f64 = 220_000.0;
-const CATHODE_OHMS: f64 = 250.0;
-const CATHODE_FARADS: f64 = 25e-6;
-/// The transformer's load on each tube: a quarter of the 8 kΩ plate to plate.
-const LOAD: f64 = 2_000.0;
-/// The supply with nothing drawn, and what the valve rectifier loses per amp.
-const UNLOADED: f64 = 440.0;
-const RECTIFIER_OHMS: f64 = 850.0;
-const RESERVOIR: f64 = 16e-6;
-/// The dropper feeding the screens, and the current the preamp takes through it.
-const SCREEN_OHMS: f64 = 8_200.0;
-const PREAMP_AMPS: f64 = 0.004;
+/// What sets one amp's output stage apart from another's.
+#[derive(Clone, Copy)]
+pub struct Stage {
+    pub tube: Pentode,
+    coupling: f64,
+    leak: f64,
+    /// The voltage the grids' leak resistors return to: below ground for "fixed bias".
+    bias: f64,
+    /// A resistor shared by both cathodes, with its capacitor, or `None` to ground them.
+    cathode: Option<(f64, f64)>,
+    /// The transformer's load on each tube: a quarter of the resistance plate to plate.
+    load: f64,
+    /// The supply with nothing drawn, what the rectifier loses per amp, and its reservoir.
+    unloaded: f64,
+    rectifier: f64,
+    reservoir: f64,
+    /// What feeds the screens, and the current the preamp takes through it.
+    dropper: f64,
+    preamp: f64,
+    /// The plate swing that counts as full scale.
+    full: f64,
+}
+
+/// A 5E3: 6V6 tubes biased by a shared cathode resistor, and a soft valve rectifier.
+pub const DELUXE: Stage = Stage {
+    tube: P6V6,
+    coupling: 0.1e-6,
+    leak: 220_000.0,
+    bias: 0.0,
+    cathode: Some((250.0, 25e-6)),
+    load: 2_000.0,
+    unloaded: 440.0,
+    rectifier: 850.0,
+    reservoir: 16e-6,
+    dropper: 8_200.0,
+    preamp: 0.004,
+    full: 300.0,
+};
+
+/// A 5F6-A: 6L6-type tubes with fixed bias, a stiffer rectifier and much more reservoir.
+pub const BASSMAN: Stage = Stage {
+    tube: P6L6,
+    coupling: 0.1e-6,
+    leak: 220_000.0,
+    bias: -48.0,
+    cathode: None,
+    load: 1_050.0,
+    unloaded: 460.0,
+    rectifier: 180.0,
+    reservoir: 40e-6,
+    // The choke and the screen resistors.
+    dropper: 500.0,
+    preamp: 0.01,
+    full: 400.0,
+};
 
 /// One output tube with the capacitor that brings it its signal.
 #[derive(Clone, Copy)]
@@ -29,14 +70,15 @@ impl Side {
     // ANCHOR: blocking
     /// The grid sits behind a capacitor. Driven past the cathode, it draws current, which charges
     /// the capacitor and pushes the tube's bias colder until the charge leaks away.
-    fn advance(&mut self, signal: f64, cathode: f64, step: f64) {
+    fn advance(&mut self, stage: &Stage, signal: f64, cathode: f64, step: f64) {
+        let step_over_c = step / stage.coupling;
         let mut v = self.grid;
         for _ in 0..8 {
             // The capacitor's charge after this step must agree with the grid voltage it leaves.
             let (amps, slope) = grid(v - cathode);
-            let into = v / GRID_LEAK + amps;
-            let error = v - (signal - self.held - step / COUPLING * into);
-            let change = error / (1.0 + step / COUPLING * (1.0 / GRID_LEAK + slope));
+            let into = (v - stage.bias) / stage.leak + amps;
+            let error = v - (signal - self.held - step_over_c * into);
+            let change = error / (1.0 + step_over_c * (1.0 / stage.leak + slope));
             v -= change.clamp(-5.0, 5.0);
             if change.abs() < 1e-4 {
                 break;
@@ -49,6 +91,7 @@ impl Side {
 }
 
 pub struct PushPull {
+    of: Stage,
     step: f64,
     sides: [Side; 2],
     cathode: f64,
@@ -60,20 +103,30 @@ pub struct PushPull {
 
 impl PushPull {
     /// `a` and `b` are the two signals' resting voltages.
-    pub fn new(rate: f64, a: f64, b: f64) -> Self {
+    pub fn new(of: Stage, rate: f64, a: f64, b: f64) -> Self {
+        let side = |signal: f64| Side {
+            held: signal - of.bias,
+            grid: of.bias,
+        };
         let mut stage = PushPull {
+            of,
             step: 1.0 / rate,
-            sides: [Side { held: a, grid: 0.0 }, Side { held: b, grid: 0.0 }],
-            cathode: 19.0,
-            supply: 370.0,
-            screen: 295.0,
+            sides: [side(a), side(b)],
+            cathode: if of.cathode.is_some() { 19.0 } else { 0.0 },
+            supply: 0.85 * of.unloaded,
+            screen: 0.8 * of.unloaded,
             swing: 0.0,
         };
         // Let the bias and supply find their resting values before the first note.
-        for _ in 0..(0.5 * rate) as usize {
+        for _ in 0..(1.5 * rate) as usize {
             stage.advance(a, b);
         }
         stage
+    }
+
+    /// Half the voltage across the transformer's primary, in volts.
+    pub fn swing(&self) -> f64 {
+        self.swing
     }
 
     pub fn supply_volts(&self) -> f64 {
@@ -90,10 +143,11 @@ impl PushPull {
 
     pub fn advance(&mut self, a: f64, b: f64) -> f64 {
         for (side, signal) in self.sides.iter_mut().zip([a, b]) {
-            side.advance(signal, self.cathode, self.step);
+            side.advance(&self.of, signal, self.cathode, self.step);
         }
         let [one, two] = [0, 1].map(|i| self.sides[i].grid - self.cathode);
         let vs = self.screen - self.cathode;
+        let (tube, load) = (self.of.tube, self.of.load);
 
         // ANCHOR: load
         // One plate falls as the other rises, by `swing`, which is what the two currents'
@@ -101,12 +155,12 @@ impl PushPull {
         let rest = self.supply - self.cathode;
         let mut u = self.swing;
         let mut plates = [0.0; 2];
-        let (ea, eb) = (P6V6.emission(one, vs), P6V6.emission(two, vs));
+        let (ea, eb) = (tube.emission(one, vs), tube.emission(two, vs));
         for _ in 0..20 {
-            let (ia, ga) = P6V6.collect(ea, rest - u);
-            let (ib, gb) = P6V6.collect(eb, rest + u);
+            let (ia, ga) = tube.collect(ea, rest - u);
+            let (ib, gb) = tube.collect(eb, rest + u);
             plates = [ia, ib];
-            let change = (u - LOAD * (ia - ib)) / (1.0 + LOAD * (ga + gb));
+            let change = (u - load * (ia - ib)) / (1.0 + load * (ga + gb));
             u -= change.clamp(-40.0, 40.0);
             if change.abs() < 1e-3 {
                 break;
@@ -118,15 +172,17 @@ impl PushPull {
         // ANCHOR: sag
         // Loud playing draws more current. The rectifier cannot keep up without losing voltage,
         // so the supply dips and recovers: notes bloom.
-        let screens = P6V6.screen(one, vs) + P6V6.screen(two, vs);
+        let screens = tube.screen(one, vs) + tube.screen(two, vs);
         let tubes = plates[0] + plates[1] + screens;
-        let dropper = (self.supply - self.screen) / SCREEN_OHMS;
-        let charging = ((UNLOADED - self.supply) / RECTIFIER_OHMS).max(0.0);
+        let dropper = (self.supply - self.screen) / self.of.dropper;
+        let charging = ((self.of.unloaded - self.supply) / self.of.rectifier).max(0.0);
         let drawn = plates[0] + plates[1] + dropper;
-        self.supply += self.step / RESERVOIR * (charging - drawn);
-        self.screen += self.step / RESERVOIR * (dropper - screens - PREAMP_AMPS);
-        self.cathode += self.step / CATHODE_FARADS * (tubes - self.cathode / CATHODE_OHMS);
+        self.supply += self.step / self.of.reservoir * (charging - drawn);
+        self.screen += self.step / self.of.reservoir * (dropper - screens - self.of.preamp);
+        if let Some((ohms, farads)) = self.of.cathode {
+            self.cathode += self.step / farads * (tubes - self.cathode / ohms);
+        }
         // ANCHOR_END: sag
-        u / 300.0
+        u / self.of.full
     }
 }

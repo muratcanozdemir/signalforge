@@ -2,7 +2,8 @@
 
 use std::f64::consts::TAU;
 
-use crate::cabinet::Cabinet;
+use crate::bassman::Bassman;
+use crate::cabinet::{Cabinet, FOUR_TENS, ONE_TWELVE};
 use crate::deluxe::Deluxe;
 use crate::guitar::Guitar;
 use crate::instrument::{Controls, Instrument};
@@ -17,6 +18,9 @@ const INPUT: usize = 3;
 const CABINET: usize = 4;
 const OUTPUT: usize = 5;
 const PITCH: usize = 6;
+const BASS: usize = 7;
+const MIDDLE: usize = 8;
+const PRESENCE: usize = 9;
 
 pub const GUITAR: usize = 0;
 pub const PIANO: usize = 1;
@@ -29,9 +33,24 @@ const TIMES: usize = 2;
 /// The longest recording kept, in seconds.
 const LONGEST: f64 = 60.0;
 
+/// Which amp is in the rig.
+pub enum Amp {
+    Deluxe(Box<Deluxe>),
+    Bassman(Box<Bassman>),
+}
+
+impl Amp {
+    fn advance(&mut self, volts: f64) -> f64 {
+        match self {
+            Amp::Deluxe(amp) => amp.advance(volts),
+            Amp::Bassman(amp) => amp.advance(volts),
+        }
+    }
+}
+
 pub struct Rig {
     sample_rate: f64,
-    controls: Controls<7>,
+    controls: Controls<10>,
     guitar: Guitar,
     piano: Piano,
     organ: Organ,
@@ -39,12 +58,22 @@ pub struct Rig {
     at: usize,
     phase: f64,
     over: Oversampler,
-    amp: Deluxe,
+    amp: Amp,
     cabinet: Cabinet,
 }
 
 impl Rig {
-    pub fn new(sample_rate: f64) -> Self {
+    pub fn deluxe(sample_rate: f64) -> Self {
+        let amp = Amp::Deluxe(Box::new(Deluxe::new(sample_rate * TIMES as f64)));
+        Rig::new(sample_rate, amp, ONE_TWELVE)
+    }
+
+    pub fn bassman(sample_rate: f64) -> Self {
+        let amp = Amp::Bassman(Box::new(Bassman::new(sample_rate * TIMES as f64)));
+        Rig::new(sample_rate, amp, FOUR_TENS)
+    }
+
+    fn new(sample_rate: f64, amp: Amp, voice: crate::cabinet::Voice) -> Self {
         let mut rig = Rig {
             sample_rate,
             controls: Controls::new([
@@ -55,6 +84,9 @@ impl Rig {
                 (0.0, 1.0, 1.0),                // cabinet in
                 (0.0, 1.0, 0.5),                // room level
                 (40.0, 2000.0, 220.0),          // test tone pitch, Hz
+                (0.0, 1.0, 0.5),                // bass, where the amp has it
+                (0.0, 1.0, 0.5),                // middle
+                (0.0, 1.0, 0.3),                // presence
             ]),
             guitar: Guitar::new(sample_rate),
             piano: Piano::new(sample_rate),
@@ -63,11 +95,20 @@ impl Rig {
             at: 0,
             phase: 0.0,
             over: Oversampler::new(TIMES),
-            amp: Deluxe::new(sample_rate * TIMES as f64),
-            cabinet: Cabinet::default(),
+            amp,
+            cabinet: Cabinet::new(voice),
         };
-        rig.amp.set(0.4, 0.6);
+        rig.turn_knobs();
         rig
+    }
+
+    fn turn_knobs(&mut self) {
+        let [volume, treble, bass, middle, presence] =
+            [VOLUME, TONE, BASS, MIDDLE, PRESENCE].map(|c| self.controls.get(c));
+        match &mut self.amp {
+            Amp::Deluxe(amp) => amp.set(volume, treble),
+            Amp::Bassman(amp) => amp.set(volume, treble, bass, middle, presence),
+        }
     }
 
     fn source(&self) -> usize {
@@ -122,8 +163,10 @@ impl Instrument for Rig {
 
     fn set(&mut self, control: usize, value: f64) {
         self.controls.set(control, value);
-        self.amp
-            .set(self.controls.get(VOLUME), self.controls.get(TONE));
+        // Only knobs that are inside the amp: each turn costs some arithmetic.
+        if matches!(control, VOLUME | TONE | BASS | MIDDLE | PRESENCE) {
+            self.turn_knobs();
+        }
     }
 
     /// Room for a recording of `samples` at the context's rate, played over and over.

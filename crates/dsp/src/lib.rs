@@ -2,6 +2,7 @@
 
 pub mod acid;
 pub mod bass;
+pub mod bassman;
 pub mod bessel;
 pub mod cabinet;
 pub mod chorus;

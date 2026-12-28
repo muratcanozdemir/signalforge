@@ -212,9 +212,18 @@ impl Circuit {
         self.port(plate, cathode, 20.0, 150.0);
     }
 
-    pub fn supply(&mut self, node: usize, volts: f64) {
+    /// A voltage source from ground. Returns a handle for [`Circuit::set_supply`].
+    pub fn supply(&mut self, node: usize, volts: f64) -> usize {
         let row = self.row();
         self.add(Element::Supply { node, row, volts });
+        self.elements.len() - 1
+    }
+
+    /// Moves a source, which costs nothing: the matrix does not change.
+    pub fn set_supply(&mut self, handle: usize, to: f64) {
+        if let Some(Element::Supply { volts, .. }) = self.elements.get_mut(handle) {
+            *volts = to;
+        }
     }
 
     pub fn op_amp(&mut self, plus: usize, minus: usize, out: usize) {

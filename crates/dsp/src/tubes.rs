@@ -96,6 +96,16 @@ pub struct Pentode {
     pub kvb: f64,
 }
 
+/// The bigger output tube of the Bassman (a 5881 is a kind of 6L6).
+pub const P6L6: Pentode = Pentode {
+    mu: 8.7,
+    ex: 1.35,
+    kg1: 1460.0,
+    kg2: 4500.0,
+    kp: 48.0,
+    kvb: 12.0,
+};
+
 pub const P6V6: Pentode = Pentode {
     mu: 10.7,
     ex: 1.31,
