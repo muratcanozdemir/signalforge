@@ -12,6 +12,7 @@ use dsp::guitar::Guitar;
 use dsp::instrument::Instrument;
 use dsp::organ::Organ;
 use dsp::output::limit;
+use dsp::overdrive::{Overdrive, OverdriveBench};
 use dsp::pad::Pad;
 use dsp::piano::Piano;
 
@@ -43,6 +44,8 @@ pub extern "C" fn init(sample_rate: f64, kind: u32) {
         6 => Box::new(Organ::new(sample_rate)),
         7 => Box::new(Drums::new(sample_rate)),
         8 => Box::new(Guitar::new(sample_rate)),
+        9 => Box::new(Overdrive::new(sample_rate)),
+        10 => Box::new(OverdriveBench::new(sample_rate)),
         _ => Box::new(Piano::new(sample_rate)),
     };
     INSTRUMENT.set(Some(instrument));

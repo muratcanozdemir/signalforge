@@ -16,9 +16,10 @@ browser.
 | [Drawbar organ](https://muratcanozdemir.github.io/signalforge/05-drawbar-organ.html) | a Hammond-style organ through a rotating speaker |
 | [Drum machine](https://muratcanozdemir.github.io/signalforge/06-drum-machine.html) | an 808-style kit and sequencer, made without samples |
 | [Plucked guitar](https://muratcanozdemir.github.io/signalforge/07-plucked-guitar.html) | a clean electric guitar from a string model and its pickup |
+| [Overdrive pedal](https://muratcanozdemir.github.io/signalforge/08-overdrive.html) | a Tube Screamer-style pedal, solved as a circuit |
 
-Planned next: an
-overdrive pedal and tweed, British and chime amps.
+Planned next:
+tweed, British and chime amps.
 
 The pages are modelled on the instruments they name. They have not been measured against the
 hardware, and use none of its factory sounds. Product names belong to their owners.
