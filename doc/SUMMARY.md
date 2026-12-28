@@ -11,3 +11,7 @@
 - [5. Drawbar organ](05-drawbar-organ.md)
 - [6. Drum machine](06-drum-machine.md)
 - [7. Plucked guitar](07-plucked-guitar.md)
+
+# Pedals and amps
+
+- [8. Overdrive pedal](08-overdrive.md)
