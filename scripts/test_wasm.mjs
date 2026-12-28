@@ -9,6 +9,8 @@ const bytes = readFileSync(new URL("book/demo/signalforge.wasm", root));
 const playable = [
   { name: "piano", kind: 0, note: 60 },
   { name: "bass", kind: 2, note: 36 },
+  // A sequencer: the note is one step of its pattern, not a key.
+  { name: "acid", kind: 4, note: 36, steps: true },
 ];
 const fresh = async (kind) => {
   const wasm = (await WebAssembly.instantiate(bytes)).instance.exports;
@@ -20,11 +22,12 @@ const block = (wasm) => {
   return new Float32Array(wasm.memory.buffer, start, 128);
 };
 
-for (const { name, kind, note } of playable) {
+for (const { name, kind, note, steps } of playable) {
   const args = ["run", "-q", "--locked", "-p", "dsp", "--example", "reference", "--", name];
   const native = execFileSync("cargo", args, { cwd: root, encoding: "utf8" }).trim().split("\n").map(Number);
   let wasm = await fresh(kind);
-  wasm.note_on(note, 0.8);
+  if (steps) wasm.set_control(16, note);
+  else wasm.note_on(note, 0.8);
   const samples = [];
   while (samples.length < native.length) samples.push(...block(wasm));
   const worst = Math.max(...native.map((x, i) => Math.abs(x - samples[i])));
@@ -33,7 +36,10 @@ for (const { name, kind, note } of playable) {
 
   // Sixteen keys at once.
   wasm = await fresh(kind);
-  for (let key = note; key < note + 16; key++) wasm.note_on(key, 1);
+  for (let i = 0; i < 16; i++) {
+    if (steps) wasm.set_control(16 + i, note + i);
+    else wasm.note_on(note + i, 1);
+  }
   const blocks = (2 * 48000) / 128;
   const began = performance.now();
   for (let i = 0; i < blocks; i++) block(wasm);

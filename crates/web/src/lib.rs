@@ -4,6 +4,7 @@
 
 use std::cell::RefCell;
 
+use dsp::acid::Acid;
 use dsp::bass::{Bass, FilterBench};
 use dsp::fm::Bench;
 use dsp::instrument::Instrument;
@@ -33,6 +34,7 @@ pub extern "C" fn init(sample_rate: f64, kind: u32) {
         1 => Box::new(Bench::new(sample_rate)),
         2 => Box::new(Bass::new(sample_rate)),
         3 => Box::new(FilterBench::new(sample_rate)),
+        4 => Box::new(Acid::new(sample_rate)),
         _ => Box::new(Piano::new(sample_rate)),
     };
     INSTRUMENT.set(Some(instrument));
