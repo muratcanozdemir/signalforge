@@ -2,7 +2,6 @@
 
 pub mod acid;
 pub mod bass;
-pub mod bassman;
 pub mod bessel;
 pub mod cabinet;
 pub mod chorus;
@@ -14,6 +13,7 @@ pub mod envelope;
 pub mod fft;
 pub mod fm;
 pub mod guitar;
+pub mod head;
 pub mod instrument;
 pub mod ladder;
 pub mod leslie;

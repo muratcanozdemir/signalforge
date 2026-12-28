@@ -2,10 +2,10 @@
 
 use std::f64::consts::TAU;
 
-use crate::bassman::Bassman;
-use crate::cabinet::{Cabinet, FOUR_TENS, ONE_TWELVE};
+use crate::cabinet::{Cabinet, FOUR_TENS, FOUR_TWELVES, ONE_TWELVE, Voice};
 use crate::deluxe::Deluxe;
 use crate::guitar::Guitar;
+use crate::head::{BASSMAN, Design, Head, JTM45, PLEXI};
 use crate::instrument::{Controls, Instrument};
 use crate::organ::Organ;
 use crate::piano::Piano;
@@ -36,14 +36,14 @@ const LONGEST: f64 = 60.0;
 /// Which amp is in the rig.
 pub enum Amp {
     Deluxe(Box<Deluxe>),
-    Bassman(Box<Bassman>),
+    Head(Box<Head>),
 }
 
 impl Amp {
     fn advance(&mut self, volts: f64) -> f64 {
         match self {
             Amp::Deluxe(amp) => amp.advance(volts),
-            Amp::Bassman(amp) => amp.advance(volts),
+            Amp::Head(amp) => amp.advance(volts),
         }
     }
 }
@@ -68,12 +68,24 @@ impl Rig {
         Rig::new(sample_rate, amp, ONE_TWELVE)
     }
 
-    pub fn bassman(sample_rate: f64) -> Self {
-        let amp = Amp::Bassman(Box::new(Bassman::new(sample_rate * TIMES as f64)));
-        Rig::new(sample_rate, amp, FOUR_TENS)
+    fn head(sample_rate: f64, design: Design, voice: Voice) -> Self {
+        let amp = Amp::Head(Box::new(Head::new(design, sample_rate * TIMES as f64)));
+        Rig::new(sample_rate, amp, voice)
     }
 
-    fn new(sample_rate: f64, amp: Amp, voice: crate::cabinet::Voice) -> Self {
+    pub fn bassman(sample_rate: f64) -> Self {
+        Rig::head(sample_rate, BASSMAN, FOUR_TENS)
+    }
+
+    pub fn jtm45(sample_rate: f64) -> Self {
+        Rig::head(sample_rate, JTM45, FOUR_TWELVES)
+    }
+
+    pub fn plexi(sample_rate: f64) -> Self {
+        Rig::head(sample_rate, PLEXI, FOUR_TWELVES)
+    }
+
+    fn new(sample_rate: f64, amp: Amp, voice: Voice) -> Self {
         let mut rig = Rig {
             sample_rate,
             controls: Controls::new([
@@ -107,7 +119,7 @@ impl Rig {
             [VOLUME, TONE, BASS, MIDDLE, PRESENCE].map(|c| self.controls.get(c));
         match &mut self.amp {
             Amp::Deluxe(amp) => amp.set(volume, treble),
-            Amp::Bassman(amp) => amp.set(volume, treble, bass, middle, presence),
+            Amp::Head(amp) => amp.set(volume, treble, bass, middle, presence),
         }
     }
 

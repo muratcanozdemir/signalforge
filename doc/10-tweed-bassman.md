@@ -71,7 +71,7 @@ load. It is wired straight to the plate before it, and when that stage is pushed
 squashes the tops of the wave in a soft way that players like.
 
 ```rust,ignore
-{{#include ../crates/dsp/src/bassman.rs:follower}}
+{{#include ../crates/dsp/src/head.rs:follower}}
 ```
 
 ### The tone stack
@@ -81,7 +81,7 @@ treble; the two larger ones shape bass and middle. The controls pull on one anot
 all three at the middle there is a dip in the mids.
 
 ```rust,ignore
-{{#include ../crates/dsp/src/bassman.rs:stack}}
+{{#include ../crates/dsp/src/head.rs:stack}}
 ```
 
 ### Feedback from the speaker
@@ -92,7 +92,7 @@ gain, but firmer and cleaner until it runs out. **Presence** removes high freque
 sample, and what is not fed back comes out louder.
 
 ```rust,ignore
-{{#include ../crates/dsp/src/bassman.rs:pair}}
+{{#include ../crates/dsp/src/head.rs:pair}}
 ```
 
 ### A stiffer power supply
@@ -122,5 +122,5 @@ after it is unplugged. This page is no guide to building or repairing one.
    capacitor doing in each case?
 2. Compare the presence control at 0 and 1 with a quiet note, then with the volume full. Why does
    it do less when the amp is flat out?
-3. Make `dropper` and `rectifier` in `BASSMAN` the same as in `DELUXE`. What changes?
+3. Make `dropper` and `rectifier` in `BASSMAN_POWER` the same as in `DELUXE`. What changes?
 4. Change the slope resistor from 56 kΩ to 33 kΩ, as British amps did. What happens to the mids?

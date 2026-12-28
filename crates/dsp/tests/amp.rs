@@ -1,10 +1,10 @@
 use std::f64::consts::TAU;
 
-use dsp::bassman::Bassman;
 use dsp::deluxe::{Deluxe, Front, Inverter};
 use dsp::fft::fft;
+use dsp::head::{BASSMAN, Design, Head, JTM45, PLEXI};
 use dsp::instrument::Instrument;
-use dsp::power::{BASSMAN, DELUXE, PushPull};
+use dsp::power::{BASSMAN_POWER, DELUXE, PushPull};
 use dsp::rig::{Rig, TONE_SOURCE};
 use dsp::tubes::{T12AX7, T12AY7};
 
@@ -167,7 +167,7 @@ fn a_recording_is_played_in_a_loop() {
 /// The voltages written on Fender's schematic, which allows 20% either way.
 #[test]
 fn the_bassman_rests_where_its_schematic_says() {
-    let amp = Bassman::new(RATE);
+    let amp = Head::new(BASSMAN, RATE);
     close(amp.input.circuit.voltage(4), 150.0, 0.2, "first plate");
     close(amp.tone.circuit.voltage(4), 180.0, 0.2, "second plate");
     close(amp.tone.circuit.voltage(5), 180.0, 0.2, "follower");
@@ -182,7 +182,7 @@ fn the_bassman_rests_where_its_schematic_says() {
         0.25,
         "inverter cathodes",
     );
-    let power = PushPull::new(BASSMAN, RATE, a, b);
+    let power = PushPull::new(BASSMAN_POWER, RATE, a, b);
     close(power.supply_volts(), 432.0, 0.05, "B+");
     close(power.screen_volts(), 430.0, 0.05, "screens");
 }
@@ -200,7 +200,7 @@ fn size_at(out: &[f64], hz: f64) -> f64 {
 }
 
 fn bassman_gain(knobs: [f64; 5], feedback: bool, hz: f64, volts: f64) -> f64 {
-    let mut amp = Bassman::new(RATE);
+    let mut amp = Head::new(BASSMAN, RATE);
     let [volume, treble, bass, middle, presence] = knobs;
     amp.set(volume, treble, bass, middle, presence);
     amp.set_feedback(feedback);
@@ -233,7 +233,7 @@ fn feedback_tames_the_gain_and_presence_gives_back_the_highs() {
 
 #[test]
 fn a_cranked_bassman_stays_steady() {
-    let mut amp = Bassman::new(RATE);
+    let mut amp = Head::new(BASSMAN, RATE);
     amp.set(1.0, 1.0, 1.0, 1.0, 1.0);
     for i in 0..38_400 {
         let out = amp.advance(0.5 * sine(i, 220.0));
@@ -252,4 +252,66 @@ fn the_tone_stack_dips_in_the_middle() {
     let at = |hz| bassman_gain([0.4, 0.5, 0.5, 0.5, 0.3], true, hz, 0.01);
     let (low, middle, high) = (at(100.0), at(500.0), at(4000.0));
     assert!(middle < low && middle < high, "{low} {middle} {high}");
+}
+
+/// Voltages from Rob Robinette's annotated 1959 preamp schematic.
+#[test]
+fn the_plexi_rests_where_its_schematic_says() {
+    let amp = Head::new(PLEXI, RATE);
+    close(amp.input.circuit.voltage(4), 200.0, 0.2, "first plate");
+    close(amp.tone.circuit.voltage(4), 160.0, 0.2, "second plate");
+    close(amp.tone.circuit.voltage(5), 162.0, 0.2, "follower");
+    let (a, b) = amp.inverter.plates();
+    close(a, 225.0, 0.2, "inverter plate");
+    // The sheet has this triode drawing a quarter more than its twin. Two identical model tubes
+    // share more evenly, so this one gets more room.
+    close(b, 175.0, 0.25, "inverter other plate");
+    close(
+        amp.inverter.circuit.voltage(4),
+        37.5,
+        0.2,
+        "inverter cathodes",
+    );
+}
+
+fn harmonics(design: Design, volume: f64, volts: f64) -> (f64, f64) {
+    let mut amp = Head::new(design, RATE);
+    amp.set(volume, 0.5, 0.5, 0.5, 0.3);
+    let out: Vec<f64> = (0..38_400)
+        .map(|i| amp.advance(volts * sine(i, 220.0)))
+        .collect();
+    let first = size_at(&out, 220.0);
+    let rest = (2..=10)
+        .map(|n| size_at(&out, 220.0 * n as f64).powi(2))
+        .sum::<f64>()
+        .sqrt();
+    (first, rest / first)
+}
+
+#[test]
+fn the_plexi_breaks_up_long_before_the_others() {
+    let [bassman, jtm45, plexi] = [BASSMAN, JTM45, PLEXI].map(|d| harmonics(d, 0.5, 0.1).1);
+    assert!(
+        plexi > 2.0 * bassman && plexi > 2.0 * jtm45,
+        "{bassman} {jtm45} {plexi}"
+    );
+    // The JTM45's heavier feedback holds it cleaner than the Bassman at this level.
+    assert!(jtm45 < bassman, "{bassman} {jtm45}");
+}
+
+#[test]
+fn a_cranked_british_amp_stays_steady() {
+    for design in [JTM45, PLEXI] {
+        let mut amp = Head::new(design, RATE);
+        amp.set(1.0, 1.0, 1.0, 1.0, 1.0);
+        for i in 0..38_400 {
+            let out = amp.advance(0.5 * sine(i, 220.0));
+            assert!(out.is_finite() && out.abs() < 2.0, "{i}: {out}");
+        }
+        let rest = (0..192_000)
+            .map(|_| amp.advance(0.0).abs())
+            .skip(180_000)
+            .fold(0.0, f64::max);
+        assert!(rest < 0.01, "{rest}");
+    }
 }

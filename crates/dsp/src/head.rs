@@ -1,13 +1,106 @@
-//! A big tweed combo in the manner of the Fender Bassman 5F6-A: the bright channel, a cathode
+//! Three amps of one family. The Fender Bassman 5F6-A; Marshall's JTM45, which copied it; and
+//! the Marshall 1959 "Plexi" that grew out of that. Each has the bright channel, a cathode
 //! follower driving the tone controls, a two-tube phase inverter with feedback from the speaker,
-//! and a pair of 6L6-type output tubes. Values from the maker's schematic.
+//! and output tubes in push-pull. Values from their schematics.
 
 use crate::circuit::{Circuit, GROUND};
-use crate::power::{BASSMAN, PushPull};
-use crate::tubes::{T12AX7, T12AY7};
+use crate::power::{BASSMAN_POWER, JTM45_POWER, PLEXI_POWER, PushPull, Stage};
+use crate::tubes::{T12AX7, T12AY7, Triode};
 
-const PREAMP_VOLTS: f64 = 325.0;
-const INVERTER_VOLTS: f64 = 385.0;
+/// How the presence control keeps highs out of the feedback.
+#[derive(Clone, Copy)]
+pub enum Presence {
+    /// A 5 kΩ pot under the tail, with a capacitor from its wiper.
+    Pot,
+    /// A fixed 4.7 kΩ under the tail, with a capacitor and a variable resistor beside it.
+    Beside,
+}
+
+/// The parts that differ.
+#[derive(Clone, Copy)]
+pub struct Design {
+    first: Triode,
+    first_volts: f64,
+    /// Ohms and farads under the first cathode.
+    first_cathode: (f64, f64),
+    coupling: f64,
+    bright: f64,
+    mix: f64,
+    /// A capacitor across the mixing resistor, or zero.
+    mix_bypass: f64,
+    second_volts: f64,
+    second_cathode: f64,
+    /// A capacitor across that, or zero.
+    second_bypass: f64,
+    treble: f64,
+    slope: f64,
+    shelf: f64,
+    inverter_volts: f64,
+    feedback: f64,
+    presence: Presence,
+    /// The transformer: half the primary's swing for each volt at the feedback tap.
+    turns: f64,
+    pub power: Stage,
+}
+
+// ANCHOR: designs
+pub const BASSMAN: Design = Design {
+    first: T12AY7,
+    first_volts: 325.0,
+    // Half of a shared 820 Ω and 250 µF, as in the Deluxe.
+    first_cathode: (1_640.0, 125e-6),
+    coupling: 0.02e-6,
+    bright: 100e-12,
+    mix: 270_000.0,
+    mix_bypass: 0.0,
+    second_volts: 325.0,
+    second_cathode: 820.0,
+    second_bypass: 0.0,
+    treble: 250e-12,
+    slope: 56_000.0,
+    shelf: 0.02e-6,
+    inverter_volts: 385.0,
+    feedback: 27_000.0,
+    presence: Presence::Pot,
+    turns: 22.9, // 4 kΩ to 2 Ω
+    power: BASSMAN_POWER,
+};
+
+/// The copy: a hotter first tube, and feedback from the 16 Ω tap, nearly three times as much.
+pub const JTM45: Design = Design {
+    first: T12AX7,
+    first_volts: 320.0,
+    second_volts: 320.0,
+    bright: 500e-12,
+    treble: 270e-12,
+    inverter_volts: 365.0,
+    turns: 10.2, // 6.6 kΩ to 16 Ω
+    power: JTM45_POWER,
+    ..BASSMAN
+};
+
+/// The "Plexi": the bright channel now loses bass from the start, and there is far more power.
+pub const PLEXI: Design = Design {
+    first: T12AX7,
+    first_volts: 260.0,
+    first_cathode: (2_700.0, 0.68e-6),
+    coupling: 0.0022e-6,
+    bright: 5_000e-12,
+    mix: 470_000.0,
+    mix_bypass: 470e-12,
+    second_volts: 275.0,
+    second_cathode: 820.0,
+    second_bypass: 0.68e-6,
+    treble: 470e-12,
+    slope: 33_000.0,
+    shelf: 0.022e-6,
+    inverter_volts: 320.0,
+    feedback: 100_000.0,
+    presence: Presence::Beside,
+    turns: 7.3, // 1.7 kΩ to 8 Ω
+    power: PLEXI_POWER,
+};
+// ANCHOR_END: designs
 
 /// The first tube and the volume control.
 pub struct Input {
@@ -21,7 +114,7 @@ impl Input {
     /// Where the second tube's grid would connect.
     const MIX: usize = 7;
 
-    fn new(rate: f64) -> Self {
+    fn new(of: &Design, rate: f64) -> Self {
         const JACK: usize = 1;
         const GRID: usize = 2;
         const CATHODE: usize = 3;
@@ -30,21 +123,23 @@ impl Input {
         const RAIL: usize = 8;
         let mut c = Circuit::new(8, rate);
         c.input(JACK);
-        c.supply(RAIL, PREAMP_VOLTS);
+        c.supply(RAIL, of.first_volts);
         c.resistor(JACK, GRID, 34_000.0);
-        c.triode(T12AY7, GRID, Self::PLATE, CATHODE);
+        c.triode(of.first, GRID, Self::PLATE, CATHODE);
         c.resistor(RAIL, Self::PLATE, 100_000.0);
-        // Half of a shared 820 Ω and 250 µF, as in the Deluxe.
-        c.resistor(CATHODE, GROUND, 1_640.0);
-        c.capacitor(CATHODE, GROUND, 125e-6);
-        c.capacitor(Self::PLATE, TOP, 0.02e-6);
+        c.resistor(CATHODE, GROUND, of.first_cathode.0);
+        c.capacitor(CATHODE, GROUND, of.first_cathode.1);
+        c.capacitor(Self::PLATE, TOP, of.coupling);
         let up = c.resistor(TOP, WIPER, 500_000.0);
         let down = c.resistor(WIPER, GROUND, 500_000.0);
-        c.capacitor(TOP, WIPER, 100e-12);
-        // Two 270 kΩ resistors mix the channels. The other channel is turned right down, so its
-        // one goes to ground.
-        c.resistor(WIPER, Self::MIX, 270_000.0);
-        c.resistor(Self::MIX, GROUND, 270_000.0);
+        c.capacitor(TOP, WIPER, of.bright);
+        // Two resistors mix the channels. The other channel is turned right down, so its one
+        // goes to ground.
+        c.resistor(WIPER, Self::MIX, of.mix);
+        c.resistor(Self::MIX, GROUND, of.mix);
+        if of.mix_bypass > 0.0 {
+            c.capacitor(WIPER, Self::MIX, of.mix_bypass);
+        }
         c.settle(0.0);
         Input {
             circuit: c,
@@ -78,30 +173,33 @@ pub struct Tone {
 }
 
 impl Tone {
-    fn new(rate: f64) -> Self {
+    fn new(of: &Design, rate: f64) -> Self {
         let mut c = Circuit::new(12, rate);
         c.input(FROM);
-        c.supply(RAIL, PREAMP_VOLTS);
+        c.supply(RAIL, of.second_volts);
         // ANCHOR: follower
         // The first circuit's output, through the resistance it appears to have.
         let source = c.resistor(FROM, GRID, 135_000.0);
         c.triode(T12AX7, GRID, PLATE, CATHODE);
         c.resistor(RAIL, PLATE, 100_000.0);
-        c.resistor(CATHODE, GROUND, 820.0);
+        c.resistor(CATHODE, GROUND, of.second_cathode);
+        if of.second_bypass > 0.0 {
+            c.capacitor(CATHODE, GROUND, of.second_bypass);
+        }
         // The follower: no voltage gain, but it can push the tone controls without sagging.
         c.triode(T12AX7, PLATE, RAIL, FOLLOWER);
         c.resistor(FOLLOWER, GROUND, 100_000.0);
         // ANCHOR_END: follower
         // ANCHOR: stack
-        c.capacitor(FOLLOWER, TREBLE_TOP, 250e-12);
-        c.resistor(FOLLOWER, SLOPE, 56_000.0);
+        c.capacitor(FOLLOWER, TREBLE_TOP, of.treble);
+        c.resistor(FOLLOWER, SLOPE, of.slope);
         let treble = [
             c.resistor(TREBLE_TOP, OUT, 125_000.0),
             c.resistor(OUT, TREBLE_FOOT, 125_000.0),
         ];
-        c.capacitor(SLOPE, TREBLE_FOOT, 0.02e-6);
+        c.capacitor(SLOPE, TREBLE_FOOT, of.shelf);
         let bass = c.resistor(TREBLE_FOOT, MID_TOP, 250_000.0);
-        c.capacitor(SLOPE, MID_WIPER, 0.02e-6);
+        c.capacitor(SLOPE, MID_WIPER, of.shelf);
         let middle = [
             c.resistor(MID_TOP, MID_WIPER, 12_500.0),
             c.resistor(MID_WIPER, GROUND, 12_500.0),
@@ -147,13 +245,14 @@ pub struct Inverter {
     pub circuit: Circuit,
     speaker: usize,
     presence: [usize; 2],
+    kind: Presence,
 }
 
 impl Inverter {
-    fn new(rate: f64) -> Self {
+    fn new(of: &Design, rate: f64) -> Self {
         let mut c = Circuit::new(11, rate);
         c.input(SIGNAL);
-        c.supply(SUPPLY, INVERTER_VOLTS);
+        c.supply(SUPPLY, of.inverter_volts);
         let speaker = c.supply(SPEAKER, 0.0);
         // ANCHOR: pair
         c.capacitor(SIGNAL, GRID_A, 0.02e-6);
@@ -169,26 +268,45 @@ impl Inverter {
         c.resistor(JOIN, TAIL, 10_000.0);
         // Negative feedback from the speaker. The presence control shunts its highs away, and
         // what is not fed back comes out louder.
-        c.resistor(SPEAKER, TAIL, 27_000.0);
-        let presence = [
-            c.resistor(TAIL, KNOB, 3_500.0),
-            c.resistor(KNOB, GROUND, 1_500.0),
-        ];
-        c.capacitor(KNOB, GROUND, 0.1e-6);
+        c.resistor(SPEAKER, TAIL, of.feedback);
+        let presence = match of.presence {
+            Presence::Pot => {
+                let pot = [
+                    c.resistor(TAIL, KNOB, 3_500.0),
+                    c.resistor(KNOB, GROUND, 1_500.0),
+                ];
+                c.capacitor(KNOB, GROUND, 0.1e-6);
+                pot
+            }
+            Presence::Beside => {
+                let fixed = c.resistor(TAIL, GROUND, 4_700.0);
+                c.capacitor(TAIL, KNOB, 0.1e-6);
+                [fixed, c.resistor(KNOB, GROUND, 15_000.0)]
+            }
+        };
         // ANCHOR_END: pair
         c.settle(0.0);
         Inverter {
             circuit: c,
             speaker,
             presence,
+            kind: of.presence,
         }
     }
 
     fn set_presence(&mut self, presence: f64) {
-        self.circuit
-            .set_resistor(self.presence[0], 5_000.0 * (1.0 - presence) + 50.0);
-        self.circuit
-            .set_resistor(self.presence[1], 5_000.0 * presence + 50.0);
+        let [one, two] = self.presence;
+        match self.kind {
+            Presence::Pot => {
+                self.circuit
+                    .set_resistor(one, 5_000.0 * (1.0 - presence) + 50.0);
+                self.circuit.set_resistor(two, 5_000.0 * presence + 50.0);
+            }
+            Presence::Beside => {
+                self.circuit
+                    .set_resistor(two, 22_000.0 * (1.0 - presence) + 50.0);
+            }
+        }
     }
 
     pub fn plates(&self) -> (f64, f64) {
@@ -196,10 +314,8 @@ impl Inverter {
     }
 }
 
-/// The transformer's turns: primary half-swing volts per volt at the speaker's 2 Ω.
-const TURNS: f64 = 22.9;
-
-pub struct Bassman {
+pub struct Head {
+    design: Design,
     pub input: Input,
     pub tone: Tone,
     pub inverter: Inverter,
@@ -210,17 +326,18 @@ pub struct Bassman {
     feedback: bool,
 }
 
-impl Bassman {
-    pub fn new(rate: f64) -> Self {
-        let input = Input::new(rate);
-        let tone = Tone::new(rate);
-        let inverter = Inverter::new(rate);
+impl Head {
+    pub fn new(design: Design, rate: f64) -> Self {
+        let input = Input::new(&design, rate);
+        let tone = Tone::new(&design, rate);
+        let inverter = Inverter::new(&design, rate);
         let (a, b) = inverter.plates();
-        let mut amp = Bassman {
+        let mut amp = Head {
+            design,
             input,
             tone,
             inverter,
-            power: PushPull::new(BASSMAN, rate, a, b),
+            power: PushPull::new(design.power, rate, a, b),
             back: 0.0,
             // A real transformer's limit, here about 15 kHz. It also keeps the loop steady.
             smooth: 1.0 - (-std::f64::consts::TAU * 15_000.0 / rate).exp(),
@@ -243,10 +360,10 @@ impl Bassman {
         let above = 30_000.0 + 1e6 * (1.0 - at);
         let below = 1e6 * at;
         let wiper = above * below / (above + below);
-        self.tone.circuit.set_resistor(
-            self.tone.source,
-            (270_000.0 + wiper) * 270_000.0 / (540_000.0 + wiper),
-        );
+        let mix = self.design.mix;
+        self.tone
+            .circuit
+            .set_resistor(self.tone.source, (mix + wiper) * mix / (2.0 * mix + wiper));
         self.tone.set(treble, bass, middle);
         self.inverter.set_presence(presence);
     }
@@ -268,7 +385,7 @@ impl Bassman {
         let (a, b) = inverter.plates();
         let out = self.power.advance(a, b);
         // Wired so that it opposes the signal.
-        let speaker = -self.power.swing() / TURNS;
+        let speaker = -self.power.swing() / self.design.turns;
         self.back += self.smooth * (speaker - self.back);
         out
     }

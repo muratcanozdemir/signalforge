@@ -17,3 +17,4 @@
 - [8. Overdrive pedal](08-overdrive.md)
 - [9. Small tweed combo](09-tweed-deluxe.md)
 - [10. Big tweed combo](10-tweed-bassman.md)
+- [11. British stack](11-british-stack.md)
