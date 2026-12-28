@@ -178,6 +178,7 @@ const instruments = {
   acid: { kind: 4, top: 4000, bench: () => [], grid: sequencer },
   pad: { kind: 5, top: 4000, first: 48 },
   organ: { kind: 6, top: 4000, first: 48 },
+  guitar: { kind: 8, top: 8000, first: 40 },
   drums: { kind: 7, top: 16000, bench: () => [], grid: drumGrid },
 };
 

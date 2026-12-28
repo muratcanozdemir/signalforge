@@ -15,8 +15,9 @@ browser.
 | [Warm pad](https://muratcanozdemir.github.io/signalforge/04-warm-pad.html) | a Juno-style polyphonic pad with its stereo chorus |
 | [Drawbar organ](https://muratcanozdemir.github.io/signalforge/05-drawbar-organ.html) | a Hammond-style organ through a rotating speaker |
 | [Drum machine](https://muratcanozdemir.github.io/signalforge/06-drum-machine.html) | an 808-style kit and sequencer, made without samples |
+| [Plucked guitar](https://muratcanozdemir.github.io/signalforge/07-plucked-guitar.html) | a clean electric guitar from a string model and its pickup |
 
-Planned next: plucked guitar, then an
+Planned next: an
 overdrive pedal and tweed, British and chime amps.
 
 The pages are modelled on the instruments they name. They have not been measured against the
