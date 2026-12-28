@@ -315,3 +315,66 @@ fn a_cranked_british_amp_stays_steady() {
         assert!(rest < 0.01, "{rest}");
     }
 }
+
+/// The page runs the amp at twice the sound card's rate. A feedback loop can ring there, at any
+/// setting, while looking fine at a higher rate.
+#[test]
+fn no_head_rings_by_itself_at_the_rates_the_page_uses() {
+    for (name, design) in [("bassman", BASSMAN), ("jtm45", JTM45), ("plexi", PLEXI)] {
+        for rate in [88_200.0, 96_000.0] {
+            for [volume, presence] in [[0.2, 0.0], [0.4, 0.3], [0.6, 0.4], [0.6, 1.0], [1.0, 1.0]] {
+                let mut amp = Head::new(design, rate);
+                amp.set(volume, 0.6, 0.5, 0.5, presence);
+                for i in 0..(rate as usize / 10) {
+                    amp.advance(0.1 * (TAU * 220.0 * i as f64 / rate).sin());
+                }
+                let out: Vec<f64> = (0..rate as usize).map(|_| amp.advance(0.0)).collect();
+                // The quickest wiggle, after things have had time to settle.
+                let step = out[out.len() * 3 / 4..]
+                    .windows(2)
+                    .fold(0.0_f64, |m, w| m.max((w[1] - w[0]).abs()));
+                assert!(
+                    step < 1e-3,
+                    "{name} at {rate}, volume {volume}, presence {presence}: {step}"
+                );
+            }
+        }
+    }
+}
+
+/// Ringing under a note would show as a difference from the same amp run far faster.
+#[test]
+fn the_heads_sound_the_same_at_the_pages_rate_as_at_a_much_higher_one() {
+    let play = |design, rate: f64, volume, volts: f64| {
+        let mut amp = Head::new(design, rate);
+        amp.set(volume, 0.6, 0.5, 0.5, 0.4);
+        let out: Vec<f64> = (0..(rate / 5.0) as usize)
+            .map(|i| amp.advance(volts * (TAU * 200.0 * i as f64 / rate).sin()))
+            .collect();
+        // The second half: twenty whole cycles. Harmonics 1, 3 and 5.
+        let tail = &out[out.len() / 2..];
+        [1.0, 3.0, 5.0].map(|n| {
+            let (mut re, mut im) = (0.0, 0.0);
+            for (i, x) in tail.iter().enumerate() {
+                let (s, c) = (TAU * 200.0 * n * i as f64 / rate).sin_cos();
+                re += x * c;
+                im += x * s;
+            }
+            2.0 * f64::hypot(re, im) / tail.len() as f64
+        })
+    };
+    for (name, design) in [("bassman", BASSMAN), ("jtm45", JTM45), ("plexi", PLEXI)] {
+        for (volume, volts) in [(0.3, 0.05), (0.6, 0.3), (1.0, 0.5)] {
+            let (page, fine) = (
+                play(design, 96_000.0, volume, volts),
+                play(design, 384_000.0, volume, volts),
+            );
+            for n in 0..3 {
+                assert!(
+                    (page[n] - fine[n]).abs() < 0.05 * fine[0],
+                    "{name} volume {volume}: {page:?} {fine:?}"
+                );
+            }
+        }
+    }
+}

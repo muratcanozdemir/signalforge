@@ -95,6 +95,14 @@ sample, and what is not fed back comes out louder.
 {{#include ../crates/dsp/src/head.rs:pair}}
 ```
 
+A loop like this cannot wait. If the speaker's signal arrives even one sample late, an amp with
+much feedback starts to sing by itself. So the inverter's circuit is solved together with a
+stand-in for the output stage, and the stand-in is corrected afterwards.
+
+```rust,ignore
+{{#include ../crates/dsp/src/head.rs:loop}}
+```
+
 ### A stiffer power supply
 
 The output valves have a fixed negative voltage on their grids instead of a cathode resistor, and
@@ -104,7 +112,8 @@ harder.
 ## What is simpler than the real thing
 
 - The output transformer is ideal, and the speakers are a few filters chosen by hand.
-- The feedback loop is one sample late, and rolled off above 15 kHz to stay steady.
+- In the feedback loop the output stage is taken to respond as it does when quiet, and corrected
+  a sample later.
 - The normal channel is left out, apart from the resistor it hangs on the bright one.
 - The valve figures are published typical ones.
 - The resting voltages are checked against

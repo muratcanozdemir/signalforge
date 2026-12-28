@@ -253,7 +253,9 @@ impl Inverter {
         let mut c = Circuit::new(11, rate);
         c.input(SIGNAL);
         c.supply(SUPPLY, of.inverter_volts);
-        let speaker = c.supply(SPEAKER, 0.0);
+        // The speaker's voltage: what the output stage will make of the two plates, as part of
+        // this circuit so that the loop closes without a delay.
+        let speaker = c.follower(SPEAKER, PLATE_A, PLATE_B, 0.0);
         // ANCHOR: pair
         c.capacitor(SIGNAL, GRID_A, 0.02e-6);
         c.resistor(GRID_A, JOIN, 1e6);
@@ -320,10 +322,10 @@ pub struct Head {
     pub tone: Tone,
     pub inverter: Inverter,
     power: PushPull,
-    /// The speaker's signal on its way back, a sample late and short of the very top.
-    back: f64,
-    smooth: f64,
-    feedback: bool,
+    /// Speaker volts for each volt between the inverter's plates, when playing quietly.
+    loop_gain: f64,
+    /// The same, or zero with the loop opened.
+    feedback: f64,
 }
 
 impl Head {
@@ -332,17 +334,18 @@ impl Head {
         let tone = Tone::new(&design, rate);
         let inverter = Inverter::new(&design, rate);
         let (a, b) = inverter.plates();
+        let power = PushPull::new(design.power, rate, a, b);
         let mut amp = Head {
             design,
             input,
             tone,
             inverter,
-            power: PushPull::new(design.power, rate, a, b),
-            back: 0.0,
-            // A real transformer's limit, here about 15 kHz. It also keeps the loop steady.
-            smooth: 1.0 - (-std::f64::consts::TAU * 15_000.0 / rate).exp(),
-            feedback: true,
+            power,
+            // Wired so that it opposes the signal.
+            loop_gain: -power.gain(a, b) / design.turns,
+            feedback: 0.0,
         };
+        amp.set_feedback(true);
         amp.set(0.4, 0.5, 0.5, 0.5, 0.3);
         amp
     }
@@ -370,23 +373,38 @@ impl Head {
 
     /// Opens the feedback loop, to hear what it does.
     pub fn set_feedback(&mut self, on: bool) {
-        self.feedback = on;
+        let gain = if on { self.loop_gain } else { 0.0 };
+        let inverter = &mut self.inverter;
+        inverter.circuit.set_gain(inverter.speaker, gain);
+        self.feedback = gain;
+        self.close_loop(0.0);
     }
 
+    /// Corrects the circuit's idea of the speaker by what the output stage really did.
+    fn close_loop(&mut self, speaker: f64) {
+        let (a, b) = self.inverter.plates();
+        let off = speaker - self.feedback * (a - b);
+        self.inverter.circuit.set_supply(self.inverter.speaker, off);
+    }
+
+    // ANCHOR: loop
     pub fn advance(&mut self, volts: f64) -> f64 {
         self.input.circuit.advance(volts);
         self.tone
             .circuit
             .advance(self.input.circuit.voltage(Input::MIX));
-        let inverter = &mut self.inverter;
-        let back = if self.feedback { self.back } else { 0.0 };
-        inverter.circuit.set_supply(inverter.speaker, back);
-        inverter.circuit.advance(self.tone.circuit.voltage(OUT));
-        let (a, b) = inverter.plates();
+        self.inverter
+            .circuit
+            .advance(self.tone.circuit.voltage(OUT));
+        let (a, b) = self.inverter.plates();
         let out = self.power.advance(a, b);
-        // Wired so that it opposes the signal.
-        let speaker = -self.power.swing() / self.design.turns;
-        self.back += self.smooth * (speaker - self.back);
+        // The inverter was solved with a guess at the speaker: the last sample's error plus this
+        // sample's small-signal response. Keep the error for next time. With the output stage
+        // clipping, the guess is wrong, but by less each sample.
+        if self.feedback != 0.0 {
+            self.close_loop(-self.power.swing() / self.design.turns);
+        }
         out
     }
+    // ANCHOR_END: loop
 }

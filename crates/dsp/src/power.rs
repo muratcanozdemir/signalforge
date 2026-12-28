@@ -114,6 +114,7 @@ impl Side {
     // ANCHOR_END: blocking
 }
 
+#[derive(Clone, Copy)]
 pub struct PushPull {
     of: Stage,
     step: f64,
@@ -146,6 +147,17 @@ impl PushPull {
             stage.advance(a, b);
         }
         stage
+    }
+
+    /// How far the swing moves at once for each volt the two signals move apart, from where the
+    /// stage rests.
+    pub fn gain(&self, a: f64, b: f64) -> f64 {
+        const NUDGE: f64 = 0.5;
+        let mut up = *self;
+        let mut down = *self;
+        up.advance(a + NUDGE, b - NUDGE);
+        down.advance(a - NUDGE, b + NUDGE);
+        (up.swing - down.swing) / (4.0 * NUDGE)
     }
 
     /// Half the voltage across the transformer's primary, in volts.
