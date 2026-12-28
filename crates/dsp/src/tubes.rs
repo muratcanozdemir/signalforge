@@ -106,6 +106,16 @@ pub const P6L6: Pentode = Pentode {
     kvb: 12.0,
 };
 
+/// Two of the British EL34 side by side, as one: twice the current.
+pub const TWO_EL34: Pentode = Pentode {
+    mu: 11.0,
+    ex: 1.35,
+    kg1: 325.0,
+    kg2: 2100.0,
+    kp: 60.0,
+    kvb: 24.0,
+};
+
 pub const P6V6: Pentode = Pentode {
     mu: 10.7,
     ex: 1.31,

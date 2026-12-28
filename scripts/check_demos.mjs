@@ -101,6 +101,8 @@ try {
       await run(`${root}.querySelector("button.start").click()`);
       await until("the sound to start", () => run(`${root}.dataset.ready === "true"`));
       const playable = await run(`!!${root}.querySelector(".keys")`);
+      // Switching on may thump. Wait for silence, so that what is heard next is the note.
+      if (playable) await until(`quiet on ${page} #${i}`, () => run(`Number(${root}.dataset.peak) < 0.005`));
       if (playable) await key("keyDown", "a");
       const peak = await until(`sound on ${page} #${i}`, () => run(`Number(${root}.dataset.peak) > 0.02 && Number(${root}.dataset.peak)`));
       assert(peak <= 1, `${page} #${i} is louder than full scale: ${peak}`);

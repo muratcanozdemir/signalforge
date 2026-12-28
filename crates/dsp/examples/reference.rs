@@ -1,4 +1,4 @@
-//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid`, `pad`, `organ`, `drums`, `guitar`, `overdrive` `tweed` or `bassman`.
+//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid`, `pad`, `organ`, `drums`, `guitar`, `overdrive` `tweed`, `bassman`, `jtm45` or `plexi`.
 
 use dsp::acid::{Acid, FIRST_STEP};
 use dsp::bass::Bass;
@@ -49,6 +49,16 @@ fn instrument(name: &str) -> Box<dyn Instrument> {
         }
         "bassman" => {
             let mut rig = Rig::bassman(RATE);
+            rig.note_on(52, 0.8);
+            Box::new(rig)
+        }
+        "jtm45" => {
+            let mut rig = Rig::jtm45(RATE);
+            rig.note_on(52, 0.8);
+            Box::new(rig)
+        }
+        "plexi" => {
+            let mut rig = Rig::plexi(RATE);
             rig.note_on(52, 0.8);
             Box::new(rig)
         }

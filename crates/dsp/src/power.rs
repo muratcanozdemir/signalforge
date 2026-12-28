@@ -1,6 +1,6 @@
 //! The output stage: two tubes pushing and pulling on a transformer, fed by a supply that sags.
 
-use crate::tubes::{P6L6, P6V6, Pentode, grid};
+use crate::tubes::{P6L6, P6V6, Pentode, TWO_EL34, grid};
 
 /// What sets one amp's output stage apart from another's.
 #[derive(Clone, Copy)]
@@ -42,7 +42,7 @@ pub const DELUXE: Stage = Stage {
 };
 
 /// A 5F6-A: 6L6-type tubes with fixed bias, a stiffer rectifier and much more reservoir.
-pub const BASSMAN: Stage = Stage {
+pub const BASSMAN_POWER: Stage = Stage {
     tube: P6L6,
     coupling: 0.1e-6,
     leak: 220_000.0,
@@ -56,6 +56,30 @@ pub const BASSMAN: Stage = Stage {
     dropper: 500.0,
     preamp: 0.01,
     full: 400.0,
+};
+
+/// A JTM45: KT66 tubes, here taken to be like the 6L6 they are close to.
+pub const JTM45_POWER: Stage = Stage {
+    load: 1_650.0,
+    reservoir: 32e-6,
+    ..BASSMAN_POWER
+};
+
+/// A 100 W "Plexi": four EL34s, silicon rectifiers that barely sag, and small coupling
+/// capacitors.
+pub const PLEXI_POWER: Stage = Stage {
+    tube: TWO_EL34,
+    coupling: 0.022e-6,
+    leak: 220_000.0,
+    bias: -40.0,
+    cathode: None,
+    load: 425.0,
+    unloaded: 500.0,
+    rectifier: 60.0,
+    reservoir: 50e-6,
+    dropper: 200.0,
+    preamp: 0.012,
+    full: 450.0,
 };
 
 /// One output tube with the capacitor that brings it its signal.
@@ -90,6 +114,7 @@ impl Side {
     // ANCHOR_END: blocking
 }
 
+#[derive(Clone, Copy)]
 pub struct PushPull {
     of: Stage,
     step: f64,
@@ -122,6 +147,17 @@ impl PushPull {
             stage.advance(a, b);
         }
         stage
+    }
+
+    /// How far the swing moves at once for each volt the two signals move apart, from where the
+    /// stage rests.
+    pub fn gain(&self, a: f64, b: f64) -> f64 {
+        const NUDGE: f64 = 0.5;
+        let mut up = *self;
+        let mut down = *self;
+        up.advance(a + NUDGE, b - NUDGE);
+        down.advance(a - NUDGE, b + NUDGE);
+        (up.swing - down.swing) / (4.0 * NUDGE)
     }
 
     /// Half the voltage across the transformer's primary, in volts.

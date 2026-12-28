@@ -27,6 +27,14 @@ pub const FOUR_TENS: Voice = Voice {
     top: 5_500.0,
 };
 
+/// The closed box of four 12-inch speakers that stood under a British head.
+pub const FOUR_TWELVES: Voice = Voice {
+    low_cut: 85.0,
+    thump: 110.0,
+    bite: 2_200.0,
+    top: 4_500.0,
+};
+
 pub struct Cabinet {
     voice: Voice,
     low_cut: Svf,

@@ -26,6 +26,16 @@ enum Device {
 }
 
 enum Element {
+    /// A source that copies another part of the circuit: `gain` volts for each volt from `minus`
+    /// up to `plus`, on top of `volts`. It is solved along with everything else, with no delay.
+    Follower {
+        node: usize,
+        row: usize,
+        plus: usize,
+        minus: usize,
+        gain: f64,
+        volts: f64,
+    },
     Resistor {
         a: usize,
         b: usize,
@@ -219,9 +229,32 @@ impl Circuit {
         self.elements.len() - 1
     }
 
+    /// A source that follows `gain` times the voltage from `minus` to `plus`.
+    pub fn follower(&mut self, node: usize, plus: usize, minus: usize, gain: f64) -> usize {
+        let row = self.row();
+        self.add(Element::Follower {
+            node,
+            row,
+            plus,
+            minus,
+            gain,
+            volts: 0.0,
+        });
+        self.elements.len() - 1
+    }
+
+    pub fn set_gain(&mut self, handle: usize, to: f64) {
+        if let Some(Element::Follower { gain, .. }) = self.elements.get_mut(handle) {
+            *gain = to;
+            self.stale = true;
+        }
+    }
+
     /// Moves a source, which costs nothing: the matrix does not change.
     pub fn set_supply(&mut self, handle: usize, to: f64) {
-        if let Some(Element::Supply { volts, .. }) = self.elements.get_mut(handle) {
+        if let Some(Element::Supply { volts, .. } | Element::Follower { volts, .. }) =
+            self.elements.get_mut(handle)
+        {
             *volts = to;
         }
     }
@@ -261,7 +294,8 @@ impl Circuit {
         for element in &self.elements {
             if let Element::OpAmp { row, .. }
             | Element::Input { row, .. }
-            | Element::Supply { row, .. } = *element
+            | Element::Supply { row, .. }
+            | Element::Follower { row, .. } = *element
             {
                 m[row][row] = 0.0;
             }
@@ -275,6 +309,25 @@ impl Circuit {
                 Element::Capacitor { a, b, farads, .. } => {
                     if !rest {
                         conductance(&mut m, a, b, 2.0 * farads / self.step);
+                    }
+                }
+                Element::Follower {
+                    node,
+                    row,
+                    plus,
+                    minus,
+                    gain,
+                    ..
+                } => {
+                    if node != GROUND {
+                        m[node - 1][row] += 1.0;
+                        m[row][node - 1] += 1.0;
+                    }
+                    if plus != GROUND {
+                        m[row][plus - 1] -= gain;
+                    }
+                    if minus != GROUND {
+                        m[row][minus - 1] += gain;
                     }
                 }
                 Element::OpAmp {
@@ -443,7 +496,9 @@ impl Circuit {
         for element in &self.elements {
             match *element {
                 Element::Input { row, .. } => known[row] = input,
-                Element::Supply { row, volts, .. } => known[row] = volts,
+                Element::Supply { row, volts, .. } | Element::Follower { row, volts, .. } => {
+                    known[row] = volts;
+                }
                 _ => {}
             }
         }

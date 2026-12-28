@@ -1,10 +1,10 @@
 use std::f64::consts::TAU;
 
-use dsp::bassman::Bassman;
 use dsp::deluxe::{Deluxe, Front, Inverter};
 use dsp::fft::fft;
+use dsp::head::{BASSMAN, Design, Head, JTM45, PLEXI};
 use dsp::instrument::Instrument;
-use dsp::power::{BASSMAN, DELUXE, PushPull};
+use dsp::power::{BASSMAN_POWER, DELUXE, PushPull};
 use dsp::rig::{Rig, TONE_SOURCE};
 use dsp::tubes::{T12AX7, T12AY7};
 
@@ -167,7 +167,7 @@ fn a_recording_is_played_in_a_loop() {
 /// The voltages written on Fender's schematic, which allows 20% either way.
 #[test]
 fn the_bassman_rests_where_its_schematic_says() {
-    let amp = Bassman::new(RATE);
+    let amp = Head::new(BASSMAN, RATE);
     close(amp.input.circuit.voltage(4), 150.0, 0.2, "first plate");
     close(amp.tone.circuit.voltage(4), 180.0, 0.2, "second plate");
     close(amp.tone.circuit.voltage(5), 180.0, 0.2, "follower");
@@ -182,7 +182,7 @@ fn the_bassman_rests_where_its_schematic_says() {
         0.25,
         "inverter cathodes",
     );
-    let power = PushPull::new(BASSMAN, RATE, a, b);
+    let power = PushPull::new(BASSMAN_POWER, RATE, a, b);
     close(power.supply_volts(), 432.0, 0.05, "B+");
     close(power.screen_volts(), 430.0, 0.05, "screens");
 }
@@ -200,7 +200,7 @@ fn size_at(out: &[f64], hz: f64) -> f64 {
 }
 
 fn bassman_gain(knobs: [f64; 5], feedback: bool, hz: f64, volts: f64) -> f64 {
-    let mut amp = Bassman::new(RATE);
+    let mut amp = Head::new(BASSMAN, RATE);
     let [volume, treble, bass, middle, presence] = knobs;
     amp.set(volume, treble, bass, middle, presence);
     amp.set_feedback(feedback);
@@ -233,7 +233,7 @@ fn feedback_tames_the_gain_and_presence_gives_back_the_highs() {
 
 #[test]
 fn a_cranked_bassman_stays_steady() {
-    let mut amp = Bassman::new(RATE);
+    let mut amp = Head::new(BASSMAN, RATE);
     amp.set(1.0, 1.0, 1.0, 1.0, 1.0);
     for i in 0..38_400 {
         let out = amp.advance(0.5 * sine(i, 220.0));
@@ -252,4 +252,129 @@ fn the_tone_stack_dips_in_the_middle() {
     let at = |hz| bassman_gain([0.4, 0.5, 0.5, 0.5, 0.3], true, hz, 0.01);
     let (low, middle, high) = (at(100.0), at(500.0), at(4000.0));
     assert!(middle < low && middle < high, "{low} {middle} {high}");
+}
+
+/// Voltages from Rob Robinette's annotated 1959 preamp schematic.
+#[test]
+fn the_plexi_rests_where_its_schematic_says() {
+    let amp = Head::new(PLEXI, RATE);
+    close(amp.input.circuit.voltage(4), 200.0, 0.2, "first plate");
+    close(amp.tone.circuit.voltage(4), 160.0, 0.2, "second plate");
+    close(amp.tone.circuit.voltage(5), 162.0, 0.2, "follower");
+    let (a, b) = amp.inverter.plates();
+    close(a, 225.0, 0.2, "inverter plate");
+    // The sheet has this triode drawing a quarter more than its twin. Two identical model tubes
+    // share more evenly, so this one gets more room.
+    close(b, 175.0, 0.25, "inverter other plate");
+    close(
+        amp.inverter.circuit.voltage(4),
+        37.5,
+        0.2,
+        "inverter cathodes",
+    );
+}
+
+fn harmonics(design: Design, volume: f64, volts: f64) -> (f64, f64) {
+    let mut amp = Head::new(design, RATE);
+    amp.set(volume, 0.5, 0.5, 0.5, 0.3);
+    let out: Vec<f64> = (0..38_400)
+        .map(|i| amp.advance(volts * sine(i, 220.0)))
+        .collect();
+    let first = size_at(&out, 220.0);
+    let rest = (2..=10)
+        .map(|n| size_at(&out, 220.0 * n as f64).powi(2))
+        .sum::<f64>()
+        .sqrt();
+    (first, rest / first)
+}
+
+#[test]
+fn the_plexi_breaks_up_long_before_the_others() {
+    let [bassman, jtm45, plexi] = [BASSMAN, JTM45, PLEXI].map(|d| harmonics(d, 0.5, 0.1).1);
+    assert!(
+        plexi > 2.0 * bassman && plexi > 2.0 * jtm45,
+        "{bassman} {jtm45} {plexi}"
+    );
+    // The JTM45's heavier feedback holds it cleaner than the Bassman at this level.
+    assert!(jtm45 < bassman, "{bassman} {jtm45}");
+}
+
+#[test]
+fn a_cranked_british_amp_stays_steady() {
+    for design in [JTM45, PLEXI] {
+        let mut amp = Head::new(design, RATE);
+        amp.set(1.0, 1.0, 1.0, 1.0, 1.0);
+        for i in 0..38_400 {
+            let out = amp.advance(0.5 * sine(i, 220.0));
+            assert!(out.is_finite() && out.abs() < 2.0, "{i}: {out}");
+        }
+        let rest = (0..192_000)
+            .map(|_| amp.advance(0.0).abs())
+            .skip(180_000)
+            .fold(0.0, f64::max);
+        assert!(rest < 0.01, "{rest}");
+    }
+}
+
+/// The page runs the amp at twice the sound card's rate. A feedback loop can ring there, at any
+/// setting, while looking fine at a higher rate.
+#[test]
+fn no_head_rings_by_itself_at_the_rates_the_page_uses() {
+    for (name, design) in [("bassman", BASSMAN), ("jtm45", JTM45), ("plexi", PLEXI)] {
+        for rate in [88_200.0, 96_000.0] {
+            for [volume, presence] in [[0.2, 0.0], [0.4, 0.3], [0.6, 0.4], [0.6, 1.0], [1.0, 1.0]] {
+                let mut amp = Head::new(design, rate);
+                amp.set(volume, 0.6, 0.5, 0.5, presence);
+                for i in 0..(rate as usize / 10) {
+                    amp.advance(0.1 * (TAU * 220.0 * i as f64 / rate).sin());
+                }
+                let out: Vec<f64> = (0..rate as usize).map(|_| amp.advance(0.0)).collect();
+                // The quickest wiggle, after things have had time to settle.
+                let step = out[out.len() * 3 / 4..]
+                    .windows(2)
+                    .fold(0.0_f64, |m, w| m.max((w[1] - w[0]).abs()));
+                assert!(
+                    step < 1e-3,
+                    "{name} at {rate}, volume {volume}, presence {presence}: {step}"
+                );
+            }
+        }
+    }
+}
+
+/// Ringing under a note would show as a difference from the same amp run far faster.
+#[test]
+fn the_heads_sound_the_same_at_the_pages_rate_as_at_a_much_higher_one() {
+    let play = |design, rate: f64, volume, volts: f64| {
+        let mut amp = Head::new(design, rate);
+        amp.set(volume, 0.6, 0.5, 0.5, 0.4);
+        let out: Vec<f64> = (0..(rate / 5.0) as usize)
+            .map(|i| amp.advance(volts * (TAU * 200.0 * i as f64 / rate).sin()))
+            .collect();
+        // The second half: twenty whole cycles. Harmonics 1, 3 and 5.
+        let tail = &out[out.len() / 2..];
+        [1.0, 3.0, 5.0].map(|n| {
+            let (mut re, mut im) = (0.0, 0.0);
+            for (i, x) in tail.iter().enumerate() {
+                let (s, c) = (TAU * 200.0 * n * i as f64 / rate).sin_cos();
+                re += x * c;
+                im += x * s;
+            }
+            2.0 * f64::hypot(re, im) / tail.len() as f64
+        })
+    };
+    for (name, design) in [("bassman", BASSMAN), ("jtm45", JTM45), ("plexi", PLEXI)] {
+        for (volume, volts) in [(0.3, 0.05), (0.6, 0.3), (1.0, 0.5)] {
+            let (page, fine) = (
+                play(design, 96_000.0, volume, volts),
+                play(design, 384_000.0, volume, volts),
+            );
+            for n in 0..3 {
+                assert!(
+                    (page[n] - fine[n]).abs() < 0.05 * fine[0],
+                    "{name} volume {volume}: {page:?} {fine:?}"
+                );
+            }
+        }
+    }
 }
