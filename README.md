@@ -14,8 +14,9 @@ browser.
 | [Acid line](https://muratcanozdemir.github.io/signalforge/03-acid-line.html) | a TB-303-style sequencer with accent and slide |
 | [Warm pad](https://muratcanozdemir.github.io/signalforge/04-warm-pad.html) | a Juno-style polyphonic pad with its stereo chorus |
 | [Drawbar organ](https://muratcanozdemir.github.io/signalforge/05-drawbar-organ.html) | a Hammond-style organ through a rotating speaker |
+| [Drum machine](https://muratcanozdemir.github.io/signalforge/06-drum-machine.html) | an 808-style kit and sequencer, made without samples |
 
-Planned next: drum machine and plucked guitar, then an
+Planned next: plucked guitar, then an
 overdrive pedal and tweed, British and chime amps.
 
 The pages are modelled on the instruments they name. They have not been measured against the
