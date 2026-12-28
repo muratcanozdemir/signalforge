@@ -1,8 +1,12 @@
 //! Sound, computed one sample at a time. No browser code, no dependencies.
 
+pub mod bass;
 pub mod bessel;
 pub mod envelope;
 pub mod fft;
 pub mod fm;
+pub mod instrument;
+pub mod ladder;
+pub mod osc;
 pub mod output;
 pub mod piano;

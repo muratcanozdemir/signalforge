@@ -40,12 +40,12 @@ Rhodes piano, or both.
 One sine, the **modulator**, pushes the phase of another, the **carrier**. The **index** says how
 hard it pushes.
 
-<div class="synth" data-instrument="lab">
+<div class="synth" data-instrument="fm-bench">
 <button type="button" class="start">Start the tone</button>
 <p>
-<label>Carrier <input type="range" name="hz" min="100" max="1000" step="10" value="400"> <output></output> Hz</label>
-<label>Modulator ÷ carrier <input type="range" name="ratio" min="0.25" max="14" step="0.25" value="1"> <output></output></label>
-<label>Index <input type="range" name="index" min="0" max="8" step="0.1" value="1"> <output></output></label>
+<label>Carrier <input type="range" data-control="1" min="100" max="1000" step="10" value="400"> <output></output> Hz</label>
+<label>Modulator ÷ carrier <input type="range" data-control="2" min="0.25" max="14" step="0.25" value="1"> <output></output></label>
+<label>Index <input type="range" data-control="3" min="0" max="8" step="0.1" value="1"> <output></output></label>
 </p>
 </div>
 

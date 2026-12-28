@@ -97,11 +97,11 @@ try {
       await sleep(300);
       await run(`${root}.querySelector("button.start").click()`);
       await until("the sound to start", () => run(`${root}.dataset.ready === "true"`));
-      const piano = await run(`${root}.dataset.instrument === "piano"`);
-      if (piano) await key("keyDown", "a");
+      const playable = await run(`!!${root}.querySelector(".keys")`);
+      if (playable) await key("keyDown", "a");
       const peak = await until(`sound on ${page} #${i}`, () => run(`Number(${root}.dataset.peak) > 0.02 && Number(${root}.dataset.peak)`));
       assert(peak <= 1, `${page} #${i} is louder than full scale: ${peak}`);
-      if (piano) await key("keyUp", "a");
+      if (playable) await key("keyUp", "a");
       console.log(`${page} #${i}: peak ${peak.toFixed(2)}`);
     }
   }
