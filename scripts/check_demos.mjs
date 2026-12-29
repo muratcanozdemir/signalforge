@@ -147,11 +147,16 @@ try {
       // A guitar that plays by itself must be heard with no key held.
       const phrases = `${root}.querySelector("select.plays")`;
       if (await run(`!!${phrases}`)) {
-        await run(`(() => { const s = ${phrases}; s.value = "1"; s.dispatchEvent(new Event("change")); })()`);
+        await run(`(() => { const s = ${phrases}; s.value = "2"; s.dispatchEvent(new Event("change")); })()`);
         await until(`the phrase on ${page} #${i}`, () => run(`Number(${root}.dataset.peak) > 0.05`));
-        await run(`${phrases}.parentElement.querySelector("select.plays + button").click()`);
+        const button = `${phrases}.parentElement.querySelector("select.plays + button")`;
+        await run(`${button}.click()`);
         await until(`quiet after stopping on ${page} #${i}`, () => run(`Number(${root}.dataset.peak) < 0.005`));
-        console.log(`${page} #${i}: plays by itself, and stops`);
+        await run(`${button}.click()`);
+        await until(`the phrase again on ${page} #${i}`, () => run(`Number(${root}.dataset.peak) > 0.05`));
+        assert.equal(await run(`${phrases}.value`), "2", `${page} #${i} started another phrase`);
+        await run(`${button}.click()`);
+        console.log(`${page} #${i}: plays by itself, stops and starts again`);
       }
     }
   }
