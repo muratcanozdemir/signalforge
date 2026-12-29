@@ -13,6 +13,7 @@ use crate::gk::{Gk, Knobs};
 use crate::guitar::Guitar;
 use crate::head::{BASSMAN, Design, Head, JTM45, PLEXI};
 use crate::instrument::{Controls, Instrument};
+use crate::jc::{Chorus, Effect, Jc};
 use crate::jcm::Jcm;
 use crate::organ::Organ;
 use crate::piano::Piano;
@@ -38,6 +39,9 @@ const BOOST: usize = 11;
 /// The blackface's reverb, tremolo speed and intensity, in a row: controls 15 to 17.
 const SPRING: usize = 15;
 const MASTER: usize = 18;
+/// The JC-120's switch: off, vibrato or chorus. Its vibrato takes the tremolo's two knobs.
+const EFFECT: usize = 19;
+const INTENSITY: usize = 17;
 
 pub const GUITAR: usize = 0;
 pub const PIANO: usize = 1;
@@ -61,11 +65,12 @@ pub enum Amp {
     Gk(Box<Gk>),
     Blackface(Box<Blackface>),
     Jcm(Box<Jcm>),
+    Jc(Box<Jc>),
 }
 
 impl Amp {
     /// Every amp with its speaker, running at `TIMES` the sound's rate, in the order of the pages.
-    pub(crate) fn all(sample_rate: f64) -> [(Amp, Cabinet); 10] {
+    pub(crate) fn all(sample_rate: f64) -> [(Amp, Cabinet); 11] {
         let fast = sample_rate * TIMES as f64;
         let head = |design| Amp::Head(Box::new(Head::new(design, fast)));
         [
@@ -79,6 +84,7 @@ impl Amp {
             (Amp::Gk(Box::new(Gk::new(fast))), BASS_FOUR_TENS),
             (Amp::Blackface(Box::new(Blackface::new(fast))), ONE_TWELVE),
             (Amp::Jcm(Box::new(Jcm::new(fast))), FOUR_TWELVES),
+            (Amp::Jc(Box::new(Jc::new(fast))), TWO_TWELVES),
         ]
         .map(|(amp, voice)| (amp, Cabinet::new(voice, sample_rate)))
     }
@@ -87,6 +93,7 @@ impl Amp {
     pub(crate) fn set(&mut self, [volume, treble, bass, middle, presence]: [f64; 5]) {
         match self {
             Amp::Deluxe(amp) => amp.set(volume, treble),
+            Amp::Jc(amp) => amp.set(volume, treble, bass, middle),
             // Here "volume" is how hard the preamp is driven.
             Amp::Jcm(amp) => amp.set(volume, treble, bass, middle, presence),
             // Its middle is a fixed resistor, and it has no presence.
@@ -110,6 +117,10 @@ impl Amp {
 
     /// The boost control and the three voicing switches, for the one amp that has them.
     pub(crate) fn set_voicing(&mut self, [boost, lo_cut, contour, hi_boost]: [f64; 4]) {
+        // The same switch is the JC-120's "bright".
+        if let Amp::Jc(amp) = self {
+            amp.set_bright(hi_boost >= 0.5);
+        }
         if let Amp::Gk(amp) = self {
             amp.set(Knobs {
                 boost,
@@ -138,6 +149,7 @@ impl Amp {
     pub(crate) fn advance(&mut self, volts: f64) -> f64 {
         match self {
             Amp::Deluxe(amp) => amp.advance(volts),
+            Amp::Jc(amp) => amp.advance(volts),
             Amp::Jcm(amp) => amp.advance(volts),
             Amp::Blackface(amp) => amp.advance(volts),
             Amp::Head(amp) => amp.advance(volts),
@@ -181,7 +193,7 @@ impl Recording {
 
 pub struct Rig {
     sample_rate: f64,
-    controls: Controls<19>,
+    controls: Controls<20>,
     guitar: Guitar,
     bass_guitar: Guitar,
     piano: Piano,
@@ -191,6 +203,8 @@ pub struct Rig {
     over: Oversampler,
     amp: Amp,
     cabinet: Cabinet,
+    /// Comes after the speaker here: a delay gives the same result on either side of it.
+    chorus: Option<Box<Chorus>>,
     /// A measured response of the player's own, which takes the cabinet's place.
     impulse: Impulse,
 }
@@ -247,6 +261,15 @@ impl Rig {
         rig
     }
 
+    /// The solid-state clean combo, with its chorus.
+    pub fn jc(sample_rate: f64) -> Self {
+        let amp = Amp::Jc(Box::new(Jc::new(sample_rate * TIMES as f64)));
+        let mut rig = Rig::new(sample_rate, amp, TWO_TWELVES);
+        rig.chorus = Some(Box::new(Chorus::new(sample_rate)));
+        rig.set(VOLUME, 0.35);
+        rig
+    }
+
     pub fn chime(sample_rate: f64) -> Self {
         let amp = Amp::Chime(Box::new(Chime::new(sample_rate * TIMES as f64)));
         Rig::new(sample_rate, amp, TWO_TWELVES)
@@ -283,6 +306,7 @@ impl Rig {
                 (0.0, 1.0, 0.5),                // tremolo speed
                 (0.0, 1.0, 0.0),                // tremolo intensity
                 (0.0, 1.0, 0.25),               // master
+                (0.0, 2.0, 2.0),                // JC-120 effect
             ]),
             guitar: Guitar::new(sample_rate),
             bass_guitar: Guitar::bass(sample_rate),
@@ -293,6 +317,7 @@ impl Rig {
             over: Oversampler::new(TIMES),
             amp,
             cabinet: Cabinet::new(voice, sample_rate),
+            chorus: None,
             impulse: Impulse::new(sample_rate),
         };
         rig.turn_knobs();
@@ -307,6 +332,16 @@ impl Rig {
         let effects = std::array::from_fn(|i| self.controls.get(SPRING + i));
         self.amp.set_effects(effects);
         self.amp.set_master(self.controls.get(MASTER));
+        let effect = match self.controls.get(EFFECT).round() as usize {
+            0 => Effect::Off,
+            1 => Effect::Vibrato,
+            _ => Effect::Chorus,
+        };
+        if let Some(chorus) = &mut self.chorus {
+            chorus.effect = effect;
+            chorus.speed = self.controls.get(SPRING + 1);
+            chorus.depth = self.controls.get(INTENSITY);
+        }
     }
 
     fn source(&self) -> usize {
@@ -359,7 +394,7 @@ impl Instrument for Rig {
         // Only knobs that are inside the amp: each turn costs some arithmetic.
         if matches!(
             control,
-            VOLUME | TONE | BASS | MIDDLE | PRESENCE | BOOST..=MASTER
+            VOLUME | TONE | BASS | MIDDLE | PRESENCE | BOOST..=EFFECT
         ) {
             self.turn_knobs();
         }
@@ -384,5 +419,13 @@ impl Instrument for Rig {
             };
         }
         self.controls.get(OUTPUT) * out
+    }
+
+    fn advance_stereo(&mut self) -> (f64, f64) {
+        let out = self.advance();
+        match &mut self.chorus {
+            Some(chorus) => chorus.advance(out),
+            None => (out, out),
+        }
     }
 }
