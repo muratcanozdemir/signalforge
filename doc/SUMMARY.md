@@ -20,6 +20,7 @@
 - [11. British stack](11-british-stack.md)
 - [12. Chime combo](12-chime.md)
 - [18. Blackface combo](18-blackface.md)
+- [19. High-gain head](19-high-gain.md)
 
 # Put them together
 

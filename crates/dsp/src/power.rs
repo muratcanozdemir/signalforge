@@ -3,7 +3,7 @@
 
 use std::f64::consts::TAU;
 
-use crate::tubes::{P6L6, P6V6, Pentode, THREE_6550, TWO_EL34, TWO_EL84, grid};
+use crate::tubes::{P6L6, P6V6, Pentode, THREE_6550, TWO_6550, TWO_EL34, TWO_EL84, grid};
 
 /// What sets one amp's output stage apart from another's.
 #[derive(Clone, Copy)]
@@ -78,6 +78,16 @@ pub const DELUXE_REVERB_POWER: Stage = Stage {
     transformer_hz: 40.0,
     speaker_hz: 95.0,
     ..DELUXE
+};
+
+/// A JCM800 2203 as sold in America: four 6550s, silicon rectifiers and fixed bias.
+pub const JCM800_POWER: Stage = Stage {
+    tube: TWO_6550,
+    coupling: 0.022e-6,
+    leak: 150_000.0,
+    bias: -50.0,
+    load: 425.0,
+    ..PLEXI_POWER
 };
 
 /// A 5F6-A: 6L6-type tubes with fixed bias, a stiffer rectifier and much more reservoir.

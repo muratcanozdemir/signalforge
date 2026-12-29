@@ -14,16 +14,17 @@ use dsp::chime::Chime;
 use dsp::deluxe::{Front, Inverter};
 use dsp::gk::{Gk, Knobs, START};
 use dsp::head::{BASSMAN, Design, Head, JTM45, PLEXI};
+use dsp::jcm;
 use dsp::overdrive::Clipper;
 use dsp::portaflex;
 use dsp::power::{
-    BASSMAN_POWER, DELUXE, DELUXE_REVERB_POWER, JTM45_POWER, PLEXI_POWER, PORTAFLEX_POWER,
-    PushPull, SVT_POWER, Stage, VOX_POWER,
+    BASSMAN_POWER, DELUXE, DELUXE_REVERB_POWER, JCM800_POWER, JTM45_POWER, PLEXI_POWER,
+    PORTAFLEX_POWER, PushPull, SVT_POWER, Stage, VOX_POWER,
 };
 use dsp::svt;
 use dsp::tubes::{
     P6L6, P6V6, Pentode, T6SL7, T12AT7, T12AT7_PAIR, T12AU7, T12AX7, T12AY7, T12BH7, THREE_6550,
-    TWO_EL34, TWO_EL84, Triode,
+    TWO_6550, TWO_EL34, TWO_EL84, Triode,
 };
 
 const RATE: f64 = 192_000.0;
@@ -1252,4 +1253,109 @@ fn blackface_output_stage_playing_softly() {
 #[ignore = "needs ngspice"]
 fn blackface_output_stage_driven_hard() {
     output_stage(&BLACKFACE_OUTPUT, 50.0);
+}
+
+/// The JCM800's three gain stages, follower and tone stack, with the knobs where `Jcm::new`
+/// leaves them: gain 0.6, tone controls halfway.
+fn jcm_preamp(size: f64) {
+    let (n, hz) = (4000, 440.0);
+    let netlist = format!(
+        "{}Vrail rail 0 320\nRin jack grid 68k\n{}R1 rail plate 100k\nRk cathode 0 2700\n\
+         Ck cathode 0 0.68u\nC1 plate coupled 0.022u\nRs coupled top 470k\nCs coupled top 470p\n\
+         Rgu top wiper 640.1k\nRgd wiper 0 360.1k\nCb top wiper 0.001u\n{}\
+         R2 rail plate2 100k\nRk2 cathode2 0 10k\n",
+        sine("jack", 0.0, size, hz),
+        triode("1", T12AX7, "grid", "plate", "cathode"),
+        triode("2", T12AX7, "wiper", "plate2", "cathode2"),
+    );
+    let name = format!("jcm-gain-{size}");
+    let theirs = spice(&name, &netlist, &["plate", "plate2"], n);
+    let mut gain = jcm::Gain::new(RATE);
+    gain.set(0.6);
+    for _ in 0..(3.0 * RATE) as usize {
+        gain.circuit.advance(0.0);
+    }
+    let [first, second] = ours(n, 0.0, size, hz, |v| {
+        gain.circuit.advance(v);
+        [
+            gain.circuit.voltage(jcm::Gain::PLATE),
+            gain.circuit.voltage(jcm::Gain::PLATE2),
+        ]
+    });
+    check("jcm first plate", &first, &theirs[0], 0.01);
+    check("jcm cold clipper", &second[2..], &theirs[1][2..], 0.02);
+
+    // The second half is driven by what a clipping tube would send it.
+    let size = 60.0 * size;
+    let netlist = format!(
+        "{}Vrail rail 0 300\nRs from fed 80k\nC1 fed coupled 0.022u\nRm coupled grid 470k\n\
+         Cm coupled grid 470p\nRg grid 0 470k\n{}R1 rail plate 100k\nRk cathode 0 820\n{}\
+         Rf follower 0 100k\nCt follower ttop 500p\nRsl follower slope 33k\n\
+         Rtu ttop out 125.1k\nRtd out tfoot 125.1k\nC2 slope tfoot 0.022u\n\
+         Rb tfoot mtop 250.1k\nC3 slope mwiper 0.022u\nRmu mtop mwiper 12.6k\n\
+         Rmd mwiper 0 12.6k\nRmv out 0 1meg\n",
+        sine("from", 0.0, size, hz),
+        triode("1", T12AX7, "grid", "plate", "cathode"),
+        triode("2", T12AX7, "plate", "rail", "follower"),
+    );
+    let name = format!("jcm-tone-{size}");
+    let theirs = spice(&name, &netlist, &["follower", "out"], n);
+    let mut tone = jcm::Tone::new(RATE);
+    tone.set(0.5, 0.5, 0.5);
+    for _ in 0..(3.0 * RATE) as usize {
+        tone.circuit.advance(0.0);
+    }
+    let [follower, out] = ours(n, 0.0, size, hz, |v| {
+        tone.circuit.advance(v);
+        [
+            tone.circuit.voltage(jcm::Tone::FOLLOWER),
+            tone.circuit.voltage(jcm::Tone::OUT),
+        ]
+    });
+    check("jcm follower", &follower[2..], &theirs[0][2..], 0.02);
+    check("jcm tone stack", &out[2..], &theirs[1][2..], 0.02);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn jcm_preamp_playing_softly() {
+    jcm_preamp(0.02);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn jcm_preamp_driven_hard() {
+    jcm_preamp(1.0);
+}
+
+const JCM_OUTPUT: Output = Output {
+    name: "jcm",
+    stage: JCM800_POWER,
+    tube: TWO_6550,
+    coupling: "0.022u",
+    leak: "150k",
+    bias: -50.0,
+    cathode: None,
+    load: 425.0,
+    unloaded: 500.0,
+    rectifier: 60.0,
+    reservoir: "50u",
+    dropper: 200.0,
+    preamp: 0.012,
+    tap: 1.0,
+    transformer_hz: 20.0,
+    speaker_hz: 125.0,
+    full: 450.0,
+};
+
+#[test]
+#[ignore = "needs ngspice"]
+fn jcm_output_stage_playing_softly() {
+    output_stage(&JCM_OUTPUT, 5.0);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn jcm_output_stage_driven_hard() {
+    output_stage(&JCM_OUTPUT, 60.0);
 }
