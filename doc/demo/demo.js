@@ -198,6 +198,8 @@ const instruments = {
   "gk-bench": { kind: 19, top: 8000, bench: () => [], preset: [[2, 4]] },
   blackface: { kind: 20, top: 8000, first: 40 },
   "blackface-bench": { kind: 20, top: 8000, bench: () => [], preset: [[2, 4], [15, 0]] },
+  jcm800: { kind: 21, top: 8000, first: 40 },
+  "jcm800-bench": { kind: 21, top: 8000, first: 40, bench: () => [], preset: [[2, 4]] },
   chain: { kind: 16, top: 8000, first: 40 },
   drums: { kind: 7, top: 16000, bench: () => [], grid: drumGrid },
 };

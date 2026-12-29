@@ -171,6 +171,14 @@ pub const TWO_EL84: Pentode = Pentode {
 };
 
 /// Three 6550 side by side, as one, with Koren's figures for one of them.
+pub const TWO_6550: Pentode = Pentode {
+    mu: 7.9,
+    ex: 1.35,
+    kg1: 890.0 / 2.0,
+    kg2: 4200.0 / 2.0,
+    kp: 60.0,
+    kvb: 24.0,
+};
 pub const THREE_6550: Pentode = Pentode {
     mu: 7.9,
     ex: 1.35,

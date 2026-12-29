@@ -12,8 +12,9 @@ use crate::tubes::{T12AX7, T12AY7, Triode};
 pub enum Presence {
     /// A 5 kΩ pot under the tail, with a capacitor from its wiper.
     Pot,
-    /// A fixed 4.7 kΩ under the tail, with a capacitor and a variable resistor beside it.
-    Beside,
+    /// A fixed 4.7 kΩ under the tail, with a capacitor and a variable resistor beside it, of
+    /// this many ohms at most.
+    Beside(f64),
 }
 
 /// The parts that differ.
@@ -96,9 +97,15 @@ pub const PLEXI: Design = Design {
     shelf: 0.022e-6,
     inverter_volts: 320.0,
     feedback: 100_000.0,
-    presence: Presence::Beside,
+    presence: Presence::Beside(22_000.0),
     turns: 7.3, // 1.7 kΩ to 8 Ω
     power: PLEXI_POWER,
+};
+/// The phase inverter and transformer of the JCM800 2203: the Plexi's, with a smaller presence
+/// control. Only those parts of the design are used.
+pub const JCM800: Design = Design {
+    presence: Presence::Beside(5_000.0),
+    ..PLEXI
 };
 // ANCHOR_END: designs
 
@@ -243,13 +250,13 @@ const SUPPLY: usize = 11;
 /// one gains the other loses. The speaker's signal comes back to the second one's grid.
 pub struct Inverter {
     pub circuit: Circuit,
-    speaker: usize,
+    pub(crate) speaker: usize,
     presence: [usize; 2],
     kind: Presence,
 }
 
 impl Inverter {
-    fn new(of: &Design, rate: f64) -> Self {
+    pub(crate) fn new(of: &Design, rate: f64) -> Self {
         let mut c = Circuit::new(11, rate);
         c.input(SIGNAL);
         c.supply(SUPPLY, of.inverter_volts);
@@ -280,7 +287,7 @@ impl Inverter {
                 c.capacitor(KNOB, GROUND, 0.1e-6);
                 pot
             }
-            Presence::Beside => {
+            Presence::Beside(_) => {
                 let fixed = c.resistor(TAIL, GROUND, 4_700.0);
                 c.capacitor(TAIL, KNOB, 0.1e-6);
                 [fixed, c.resistor(KNOB, GROUND, 15_000.0)]
@@ -296,7 +303,7 @@ impl Inverter {
         }
     }
 
-    fn set_presence(&mut self, presence: f64) {
+    pub(crate) fn set_presence(&mut self, presence: f64) {
         let [one, two] = self.presence;
         match self.kind {
             Presence::Pot => {
@@ -304,9 +311,9 @@ impl Inverter {
                     .set_resistor(one, 5_000.0 * (1.0 - presence) + 50.0);
                 self.circuit.set_resistor(two, 5_000.0 * presence + 50.0);
             }
-            Presence::Beside => {
+            Presence::Beside(ohms) => {
                 self.circuit
-                    .set_resistor(two, 22_000.0 * (1.0 - presence) + 50.0);
+                    .set_resistor(two, ohms * (1.0 - presence) + 50.0);
             }
         }
     }
