@@ -24,6 +24,9 @@ browser.
 | [Signal chain](https://muratcanozdemir.github.io/signalforge/13-signal-chain.html) | an instrument, the pedal, any of the amps and effects in one line, to make a sound of your own |
 | [Match the sound](https://muratcanozdemir.github.io/signalforge/14-match-the-sound.html) | a game: rebuild a hidden sound with the chain, and get a score |
 
+The guitar can strum, pick or play a lead line by itself. The amps drive a modelled speaker, and
+each amp page can instead load a cabinet impulse response of your own, which stays in your browser.
+
 The pages are modelled on the instruments they name. They have not been measured against the
 hardware, and use none of its factory sounds. Product names belong to their owners.
 

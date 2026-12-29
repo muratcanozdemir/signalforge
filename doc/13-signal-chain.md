@@ -144,7 +144,8 @@ $$
 ## What is simpler than the real thing
 
 - A pedal's output and an amp's input load each other. Here each stage hands the next a voltage.
-- One speaker goes with each amp, and it cannot be swapped.
+- One built-in speaker goes with each amp. An impulse response of your own takes the place of
+  whichever it is, but the load the amp's valves feel stays that amp's.
 - Tremolo, echo and reverb are plain digital effects, not models of any unit. Old amps had spring
   reverb and tape echo, which sound different.
 

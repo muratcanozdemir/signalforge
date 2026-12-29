@@ -88,7 +88,8 @@ than the highs themselves rise.
 ### No feedback, and "cut"
 
 Unlike the Bassman and the British stack, nothing comes back from the speaker. The amp is looser
-and breaks up gradually. The one control after the preamp, **cut**, works backwards: more of it
+and breaks up gradually, and the speaker's resonance and coil
+come through in full. The one control after the preamp, **cut**, works backwards: more of it
 means less treble.
 
 ```rust,ignore
@@ -102,7 +103,8 @@ drawing says 10 V across that resistor at rest, and the model finds about the sa
 
 ## What is simpler than the real thing
 
-- The output transformer is ideal, and the speakers are a few filters chosen by hand.
+- The speakers are modelled by hand unless you load your own, and the transformer's figures are
+  typical ones; see the [small combo](09-tweed-deluxe.md).
 - The other channels, the tremolo and the vibrato are left out.
 - The four EL84s are two doubled ones, from published model figures with the screen current
   set from the datasheet.

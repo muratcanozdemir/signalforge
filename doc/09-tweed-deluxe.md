@@ -37,6 +37,8 @@ resistors and the sagging power supply are all computed.
 </div>
 
 Start with volume near 0.3 and pick notes, then turn it to 0.8 and hit two strings together.
+**Plays** makes the guitar strum or pick by itself, which leaves your hands for the knobs.
+
 A recording should be a **dry** one, straight from an instrument. It stays in your browser, and
 the first minute is played round and round.
 
@@ -101,6 +103,10 @@ plate resistor it pushes into an equal one under its cathode.
 
 ### The output stage
 
+The two valves pull a transformer's primary in turn, and behind the transformer is the speaker.
+How far the voltage swings depends on what the speaker does with the current, so the two are
+solved together at every sample.
+
 ```rust,ignore
 {{#include ../crates/dsp/src/power.rs:load}}
 ```
@@ -118,25 +124,66 @@ The second is **sag**: the supply's voltage falls under load and creeps back.
 {{#include ../crates/dsp/src/power.rs:sag}}
 ```
 
-### The speaker
+### The speaker as a load
+
+A speaker is not a resistor. At the bass note where its cone resonates it takes little current for
+a lot of voltage, and higher up its coil does the same. A valve like these gives out current more
+than it gives out voltage, so the amp pushes harder at exactly those pitches, and clips
+differently there.
+
+Each part of the speaker is a resistor, coil or capacitor, turned into one step's arithmetic:
+
+```rust,ignore
+{{#include ../crates/dsp/src/power.rs:parts}}
+```
+
+```rust,ignore
+{{#include ../crates/dsp/src/power.rs:speaker}}
+```
+
+The transformer adds its own inductance, which lets the lowest notes slip past the speaker, and an
+iron core that can only hold so much:
+
+```rust,ignore
+{{#include ../crates/dsp/src/power.rs:core}}
+```
+
+### What the microphone hears
+
+A guitar speaker is far from an even loudspeaker. Its cone breaks up into patterns that make a row
+of sharp peaks and dips, and it gives up near 5 kHz. Each cabinet here is ten such peaks and dips,
+a box resonance, a steep fall, and two late copies of the sound: from the back of an open box, or
+off its edges.
 
 ```rust,ignore
 {{#include ../crates/dsp/src/cabinet.rs:cabinet}}
+```
+
+These curves are typed in by hand. To hear a measured cabinet, load an **impulse response** of one:
+a recording of what comes back from a single click. Every sample of the amp's output then sets off
+a copy of that recording, and they add up. This is **convolution**, and it gives exactly the
+cabinet, microphone and position that were measured. Your file stays in your browser; use one
+without any speaker impedance added, because the amp here already has it.
+
+```rust,ignore
+{{#include ../crates/dsp/src/cabinet.rs:convolve}}
 ```
 
 ## What is simpler than the real thing
 
 Read this before trusting your ears over a real one.
 
-- The output transformer is ideal. It has no inductance, saturation or leakage.
-- The speaker is a few filters chosen by hand, and it does not load the output valves.
+- The built-in speakers and microphone are modelled by hand, not measured from any.
+- The speaker's figures are typical ones. Its cone's breakup is in the sound but not in the load.
+- The transformer's losses at high pitches are left out. They lie above where the speaker gives up.
+- A speaker does not distort here, and the room around it is silent.
 - The second channel's controls, which interact with the first on a real 5E3, are left out, and
   the tone control is simplified.
 - The valve figures are published typical ones, not measured from any tube.
-- The preamp, phase inverter and output stage agree with the circuit simulator
-  [ngspice](https://ngspice.sourceforge.io/) given the same valve formulas and the same
-  simplifications. That checks the wiring and the arithmetic, not the formulas. Nothing has been
-  compared with a real amplifier. The resting voltages are checked against
+- The preamp, phase inverter and output stage, with its transformer and speaker load, agree with
+  the circuit simulator [ngspice](https://ngspice.sourceforge.io/) given the same valve formulas
+  and the same simplifications. That checks the wiring and the arithmetic, not the formulas.
+  Nothing has been compared with a real amplifier. The resting voltages are checked against
   [published ones](https://robrobinette.com/How_The_5E3_Deluxe_Works.htm).
 
 **The real thing is dangerous.** A valve amplifier holds several hundred volts, and its

@@ -116,7 +116,8 @@ Read them beside the [Bassman's page](10-tweed-bassman.md), which explains each 
 
 ## What is simpler than the real thing
 
-- The output transformers are ideal, and the speakers are a few filters chosen by hand.
+- The speakers are modelled by hand unless you load your own, and the transformers' figures are
+  typical ones; see the [small combo](09-tweed-deluxe.md).
 - KT66 valves are computed as the 6L6 they resemble. The Plexi's four EL34s are two doubled ones.
 - The output stages' bias, supply and transformer ratios are typical figures, not from one amp.
   The Plexi's feedback is taken from the 8 Ω winding; its schematic is hard to read there.
