@@ -40,5 +40,6 @@ pub mod rig;
 pub mod spring;
 pub mod svf;
 pub mod svt;
+pub mod tract;
 pub mod tubes;
 pub mod voice;

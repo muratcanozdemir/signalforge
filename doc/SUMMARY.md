@@ -26,6 +26,7 @@
 # Voices
 
 - [21. Singing voice](21-singing-voice.md)
+- [22. Vocal tract](22-vocal-tract.md)
 
 # Put them together
 
