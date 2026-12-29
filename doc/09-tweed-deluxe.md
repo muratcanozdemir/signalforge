@@ -25,6 +25,7 @@ resistors and the sagging power supply are all computed.
 <label>Tone <input type="range" data-control="1" min="0" max="1" step="0.05" value="0.6"> <output></output></label>
 <label>Pickup strength <input type="range" data-control="3" min="0" max="2" step="0.05" value="0.5"> <output></output> V</label>
 <label>Speaker (off, on) <input type="range" data-control="4" min="0" max="1" step="1" value="1"> <output></output></label>
+<label>Your own speaker (impulse response) <input type="file" class="impulse" accept="audio/*,.wav"></label>
 <label>Room level <input type="range" data-control="5" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
 </p>
 </div>

@@ -46,6 +46,7 @@ and something is done to what comes out. Here the pieces of the earlier pages st
 <label>Middle <input type="range" data-control="10" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
 <label>Presence or cut <input type="range" data-control="11" min="0" max="1" step="0.05" value="0.3"> <output></output></label>
 <label>Speaker (off, on) <input type="range" data-control="12" min="0" max="1" step="1" value="1"> <output></output></label>
+<label>Your own speaker (impulse response) <input type="file" class="impulse" accept="audio/*,.wav"></label>
 </fieldset>
 <fieldset>
 <legend>4. Effects</legend>

@@ -2,7 +2,7 @@
 //! effects after it.
 
 use crate::bass::Bass;
-use crate::cabinet::Cabinet;
+use crate::cabinet::{Cabinet, Impulse};
 use crate::chorus::Chorus;
 use crate::fx::{Echo, Reverb, Tremolo};
 use crate::guitar::Guitar;
@@ -90,6 +90,8 @@ pub struct Chain {
     over: Oversampler,
     /// All five, built at the start: building one takes too long to do while sound is playing.
     amps: [(Amp, Cabinet); 5],
+    /// A measured response of the player's own, used in place of whichever cabinet it is.
+    impulse: Impulse,
     chorus: Chorus,
     rotary: Leslie,
     tremolo: Tremolo,
@@ -117,6 +119,7 @@ impl Chain {
             pedal: Pedal::new(sample_rate),
             over: Oversampler::new(TIMES),
             amps: Amp::all(sample_rate),
+            impulse: Impulse::new(sample_rate),
             chorus: Chorus::new(sample_rate),
             rotary: Leslie::new(sample_rate),
             tremolo: Tremolo::default(),
@@ -180,6 +183,10 @@ impl Instrument for Chain {
         self.recording.room(samples, self.sample_rate)
     }
 
+    fn impulse(&mut self, samples: usize) -> &mut [f32] {
+        self.impulse.room(samples)
+    }
+
     fn advance(&mut self) -> f64 {
         let (left, right) = self.advance_stereo();
         0.5 * (left + right)
@@ -204,7 +211,10 @@ impl Instrument for Chain {
         if let Some((amp, cabinet)) = amp.checked_sub(1).and_then(|i| self.amps.get_mut(i)) {
             x = self.over.advance(x, |v| amp.advance(v));
             if c.get(SPEAKER) >= 0.5 {
-                x = cabinet.advance(x, rate);
+                x = match self.impulse.advance(x) {
+                    Some(measured) => measured,
+                    None => cabinet.advance(x),
+                };
             }
         }
         // A sound that is not a number would circle in the echoes for ever.

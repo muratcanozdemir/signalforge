@@ -2,7 +2,7 @@
 
 use std::f64::consts::TAU;
 
-use crate::cabinet::{Cabinet, FOUR_TENS, FOUR_TWELVES, ONE_TWELVE, TWO_TWELVES, Voice};
+use crate::cabinet::{Cabinet, FOUR_TENS, FOUR_TWELVES, Impulse, ONE_TWELVE, TWO_TWELVES, Voice};
 use crate::chime::Chime;
 use crate::deluxe::Deluxe;
 use crate::guitar::Guitar;
@@ -53,7 +53,7 @@ impl Amp {
             (head(PLEXI), FOUR_TWELVES),
             (Amp::Chime(Box::new(Chime::new(fast))), TWO_TWELVES),
         ]
-        .map(|(amp, voice)| (amp, Cabinet::new(voice)))
+        .map(|(amp, voice)| (amp, Cabinet::new(voice, sample_rate)))
     }
 
     /// Volume, treble, bass, middle and presence, as far as the amp has them.
@@ -116,6 +116,8 @@ pub struct Rig {
     over: Oversampler,
     amp: Amp,
     cabinet: Cabinet,
+    /// A measured response of the player's own, which takes the cabinet's place.
+    impulse: Impulse,
 }
 
 impl Rig {
@@ -168,7 +170,8 @@ impl Rig {
             phase: 0.0,
             over: Oversampler::new(TIMES),
             amp,
-            cabinet: Cabinet::new(voice),
+            cabinet: Cabinet::new(voice, sample_rate),
+            impulse: Impulse::new(sample_rate),
         };
         rig.turn_knobs();
         rig
@@ -230,12 +233,19 @@ impl Instrument for Rig {
         self.recording.room(samples, self.sample_rate)
     }
 
+    fn impulse(&mut self, samples: usize) -> &mut [f32] {
+        self.impulse.room(samples)
+    }
+
     fn advance(&mut self) -> f64 {
         let volts = self.controls.get(INPUT) * self.dry();
         let amp = &mut self.amp;
         let mut out = self.over.advance(volts, |v| amp.advance(v));
         if self.controls.get(CABINET) >= 0.5 {
-            out = self.cabinet.advance(out, self.sample_rate);
+            out = match self.impulse.advance(out) {
+                Some(measured) => measured,
+                None => self.cabinet.advance(out),
+            };
         }
         self.controls.get(OUTPUT) * out
     }

@@ -1,4 +1,7 @@
-//! The output stage: two tubes pushing and pulling on a transformer, fed by a supply that sags.
+//! The output stage: two tubes pushing and pulling on a transformer with a loudspeaker behind it,
+//! fed by a supply that sags.
+
+use std::f64::consts::TAU;
 
 use crate::tubes::{P6L6, P6V6, Pentode, TWO_EL34, TWO_EL84, grid};
 
@@ -23,6 +26,10 @@ pub struct Stage {
     preamp: f64,
     /// The plate swing that counts as full scale.
     full: f64,
+    /// Below this the transformer's inductance is too little to hold the load up.
+    pub transformer_hz: f64,
+    /// Where the speaker in its box resonates.
+    pub speaker_hz: f64,
 }
 
 /// A 5E3: 6V6 tubes biased by a shared cathode resistor, and a soft valve rectifier.
@@ -39,6 +46,8 @@ pub const DELUXE: Stage = Stage {
     dropper: 8_200.0,
     preamp: 0.004,
     full: 300.0,
+    transformer_hz: 45.0,
+    speaker_hz: 115.0,
 };
 
 /// A 5F6-A: 6L6-type tubes with fixed bias, a stiffer rectifier and much more reservoir.
@@ -56,12 +65,15 @@ pub const BASSMAN_POWER: Stage = Stage {
     dropper: 500.0,
     preamp: 0.01,
     full: 400.0,
+    transformer_hz: 30.0,
+    speaker_hz: 95.0,
 };
 
 /// A JTM45: KT66 tubes, here taken to be like the 6L6 they are close to.
 pub const JTM45_POWER: Stage = Stage {
     load: 1_650.0,
     reservoir: 32e-6,
+    speaker_hz: 125.0,
     ..BASSMAN_POWER
 };
 
@@ -80,6 +92,8 @@ pub const PLEXI_POWER: Stage = Stage {
     dropper: 200.0,
     preamp: 0.012,
     full: 450.0,
+    transformer_hz: 20.0,
+    speaker_hz: 125.0,
 };
 
 /// An AC30: four EL84s biased by one small cathode resistor, running hot.
@@ -96,6 +110,8 @@ pub const VOX_POWER: Stage = Stage {
     dropper: 200.0,
     preamp: 0.006,
     full: 270.0,
+    transformer_hz: 40.0,
+    speaker_hz: 105.0,
 };
 
 /// One output tube with the capacitor that brings it its signal.
@@ -130,6 +146,168 @@ impl Side {
     // ANCHOR_END: blocking
 }
 
+// ANCHOR: parts
+/// A resistor, coil or capacitor over one time step: its voltage is `r` times its current plus
+/// what its past leaves behind. That is the trapezoidal rule, as in `circuit.rs`.
+#[derive(Clone, Copy, Default)]
+struct Part {
+    r: f64,
+    /// -1 for a coil, 1 for a capacitor, 0 for a resistor.
+    memory: f64,
+    volts: f64,
+    amps: f64,
+}
+
+impl Part {
+    fn resistor(ohms: f64) -> Self {
+        Part {
+            r: ohms,
+            ..Part::default()
+        }
+    }
+
+    fn coil(henries: f64, step: f64) -> Self {
+        Part {
+            r: 2.0 * henries / step,
+            memory: -1.0,
+            ..Part::default()
+        }
+    }
+
+    fn capacitor(farads: f64, step: f64) -> Self {
+        Part {
+            r: step / (2.0 * farads),
+            memory: 1.0,
+            ..Part::default()
+        }
+    }
+
+    fn past(&self) -> f64 {
+        // A capacitor keeps its voltage, and a coil pushes to keep its current.
+        self.memory * (self.volts + self.r * self.amps)
+    }
+
+    fn take(&mut self, volts: f64) {
+        self.amps = (volts - self.past()) / self.r;
+        self.volts = volts;
+    }
+}
+// ANCHOR_END: parts
+
+/// Parts side by side, seen as one: its `r`, and what its past leaves behind.
+fn beside<const N: usize>(parts: &[Part; N]) -> (f64, f64) {
+    let conductance: f64 = parts.iter().map(|p| 1.0 / p.r).sum();
+    let past: f64 = parts.iter().map(|p| p.past() / p.r).sum();
+    (1.0 / conductance, past / conductance)
+}
+
+// ANCHOR: speaker
+/// What an 8 ohm guitar speaker looks like from its terminals.
+#[derive(Clone, Copy)]
+struct Speaker {
+    /// The voice coil's wire.
+    wire: Part,
+    /// The coil's inductance, which the iron around it damps.
+    coil: [Part; 2],
+    /// The cone on its suspension, seen through the motor: a tuned circuit.
+    cone: [Part; 3],
+}
+
+impl Speaker {
+    /// `scale` is how many times the speaker's ohms the transformer makes them look.
+    fn new(hz: f64, scale: f64, step: f64) -> Self {
+        // Ohms at the terminals: the wire's, the peak's, and how sharp the peak is.
+        const WIRE: f64 = 6.4;
+        const PEAK: f64 = 45.0;
+        const Q: f64 = 4.0;
+        let w = TAU * hz;
+        Speaker {
+            wire: Part::resistor(WIRE * scale),
+            coil: [Part::coil(1e-3 * scale, step), Part::resistor(40.0 * scale)],
+            cone: [
+                Part::resistor(PEAK * scale),
+                Part::coil(PEAK * scale / (w * Q), step),
+                Part::capacitor(Q / (w * PEAK * scale), step),
+            ],
+        }
+    }
+
+    /// The whole speaker as one part.
+    fn as_one(&self) -> (f64, f64) {
+        let (coil, coil_past) = beside(&self.coil);
+        let (cone, cone_past) = beside(&self.cone);
+        (self.wire.r + coil + cone, coil_past + cone_past)
+    }
+
+    fn take(&mut self, amps: f64) {
+        let (coil, coil_past) = beside(&self.coil);
+        let (cone, cone_past) = beside(&self.cone);
+        self.wire.take(self.wire.r * amps);
+        for part in &mut self.coil {
+            part.take(coil * amps + coil_past);
+        }
+        for part in &mut self.cone {
+            part.take(cone * amps + cone_past);
+        }
+    }
+}
+// ANCHOR_END: speaker
+
+/// The output transformer, seen from one half of its primary, with the speaker across it.
+#[derive(Clone, Copy)]
+struct Load {
+    /// The primary's own inductance, which shunts the bass past the speaker.
+    primary: Part,
+    speaker: Speaker,
+    henries: f64,
+    /// Volt-seconds in the core, and where it begins to saturate.
+    flux: f64,
+    knee: f64,
+    step: f64,
+}
+
+impl Load {
+    fn new(of: &Stage, step: f64) -> Self {
+        let henries = of.load / (TAU * of.transformer_hz);
+        Load {
+            primary: Part::coil(henries, step),
+            speaker: Speaker::new(of.speaker_hz, of.load / 8.0, step),
+            henries,
+            // Full swing at 50 Hz is as much as the iron will take.
+            flux: 0.0,
+            knee: of.full / (TAU * 50.0),
+            step,
+        }
+    }
+
+    // ANCHOR: core
+    /// What the core draws beyond a perfect coil's share, once it nears saturation.
+    fn saturation(&self) -> f64 {
+        let over = (self.flux / self.knee).clamp(-1.6, 1.6);
+        self.flux / self.henries * over.powi(8)
+    }
+    // ANCHOR_END: core
+
+    /// Seen from the tubes: the primary's voltage is `r` times the current in, plus `rest`.
+    fn as_one(&self) -> (f64, f64) {
+        let (speaker, past) = self.speaker.as_one();
+        let conductance = 1.0 / speaker + 1.0 / self.primary.r;
+        let sources = past / speaker + self.primary.past() / self.primary.r - self.saturation();
+        (1.0 / conductance, sources / conductance)
+    }
+
+    /// Moves on one step with `volts` on the primary.
+    fn take(&mut self, volts: f64) {
+        let (speaker, past) = self.speaker.as_one();
+        self.speaker.take((volts - past) / speaker);
+        // The flux is the sum of the voltage over time.
+        self.flux += 0.5 * self.step * (volts + self.primary.volts);
+        // A winding has some resistance, which stops a steady current building up for ever.
+        self.flux *= 1.0 - self.step * 20.0;
+        self.primary.take(volts);
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct PushPull {
     of: Stage,
@@ -140,6 +318,9 @@ pub struct PushPull {
     screen: f64,
     /// Half the voltage across the transformer's primary.
     swing: f64,
+    transformer: Load,
+    /// What the two tubes' difference last put into the transformer.
+    drive: f64,
 }
 
 impl PushPull {
@@ -157,6 +338,8 @@ impl PushPull {
             supply: 0.85 * of.unloaded,
             screen: 0.8 * of.unloaded,
             swing: 0.0,
+            transformer: Load::new(&of, 1.0 / rate),
+            drive: 0.0,
         };
         // Let the bias and supply find their resting values before the first note.
         for _ in 0..(1.5 * rate) as usize {
@@ -176,9 +359,17 @@ impl PushPull {
         (up.swing - down.swing) / (4.0 * NUDGE)
     }
 
-    /// Half the voltage across the transformer's primary, in volts.
+    /// Half the voltage across the transformer's primary, in volts: what the speaker gets, times
+    /// the turns.
     pub fn swing(&self) -> f64 {
         self.swing
+    }
+
+    /// Where the swing is heading next if the tubes' currents stay as they are.
+    /// Output pentodes behave nearly as current sources, so this is a close guess.
+    pub fn coming(&self) -> f64 {
+        let (ohms, past) = self.transformer.as_one();
+        past + ohms * self.drive
     }
 
     pub fn supply_volts(&self) -> f64 {
@@ -199,26 +390,49 @@ impl PushPull {
         }
         let [one, two] = [0, 1].map(|i| self.sides[i].grid - self.cathode);
         let vs = self.screen - self.cathode;
-        let (tube, load) = (self.of.tube, self.of.load);
+        let tube = self.of.tube;
 
         // ANCHOR: load
         // One plate falls as the other rises, by `swing`, which is what the two currents'
-        // difference makes across the transformer. Solve for it with Newton's method.
+        // difference makes across the transformer and the speaker behind it. Solve for it with
+        // Newton's method.
+        let (ohms, past) = self.transformer.as_one();
         let rest = self.supply - self.cathode;
-        let mut u = self.swing;
         let mut plates = [0.0; 2];
         let (ea, eb) = (tube.emission(one, vs), tube.emission(two, vs));
-        for _ in 0..20 {
+        // A plate collects at most π/2 times what is let through, so the answer lies between
+        // these. The error only rises with `u`, so each try narrows them. A Newton step that
+        // would leave them, or is not at least halving the step before, is replaced by halving
+        // the gap: on the sharp knee Newton can bounce from side to side for ever.
+        let mut low = past - ohms * eb * 1.6;
+        let mut high = past + ohms * ea * 1.6;
+        let mut u = self.swing.clamp(low, high);
+        let mut last = high - low;
+        for _ in 0..50 {
             let (ia, ga) = tube.collect(ea, rest - u);
             let (ib, gb) = tube.collect(eb, rest + u);
             plates = [ia, ib];
-            let change = (u - load * (ia - ib)) / (1.0 + load * (ga + gb));
-            u -= change.clamp(-40.0, 40.0);
+            let error = u - past - ohms * (ia - ib);
+            if error > 0.0 {
+                high = u;
+            } else {
+                low = u;
+            }
+            let slope = 1.0 + ohms * (ga + gb);
+            let mut next = u - error / slope;
+            if !(low..=high).contains(&next) || (2.0 * error).abs() > (last * slope).abs() {
+                next = 0.5 * (low + high);
+            }
+            let change = next - u;
+            u = next;
+            last = change;
             if change.abs() < 1e-3 {
                 break;
             }
         }
         self.swing = u;
+        self.drive = plates[0] - plates[1];
+        self.transformer.take(u);
         // ANCHOR_END: load
 
         // ANCHOR: sag

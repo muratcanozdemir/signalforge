@@ -380,7 +380,8 @@ impl Head {
         self.close_loop(0.0);
     }
 
-    /// Corrects the circuit's idea of the speaker by what the output stage really did.
+    /// Tells the circuit where the speaker's voltage will be if the plates stay put, leaving it to
+    /// work out the change that their moving makes.
     fn close_loop(&mut self, speaker: f64) {
         let (a, b) = self.inverter.plates();
         let off = speaker - self.feedback * (a - b);
@@ -398,11 +399,11 @@ impl Head {
             .advance(self.tone.circuit.voltage(OUT));
         let (a, b) = self.inverter.plates();
         let out = self.power.advance(a, b);
-        // The inverter was solved with a guess at the speaker: the last sample's error plus this
-        // sample's small-signal response. Keep the error for next time. With the output stage
-        // clipping, the guess is wrong, but by less each sample.
+        // The inverter cannot be solved together with the output stage, so it is given a guess
+        // at the speaker: where the load is heading by itself, plus this sample's small-signal
+        // response. With the output stage clipping the guess is wrong, but by less each sample.
         if self.feedback != 0.0 {
-            self.close_loop(-self.power.swing() / self.design.turns);
+            self.close_loop(-self.power.coming() / self.design.turns);
         }
         out
     }

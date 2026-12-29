@@ -12,6 +12,11 @@ pub trait Instrument {
     fn recording(&mut self, _samples: usize) -> &mut [f32] {
         &mut []
     }
+    /// Room for a cabinet's impulse response of this many samples, if the instrument has a
+    /// speaker. Room for none takes the last one out.
+    fn impulse(&mut self, _samples: usize) -> &mut [f32] {
+        &mut []
+    }
     /// Left and right. Only instruments with width need to say otherwise.
     fn advance_stereo(&mut self) -> (f64, f64) {
         let x = self.advance();
