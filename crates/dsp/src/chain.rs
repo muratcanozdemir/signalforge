@@ -14,6 +14,7 @@ use crate::pad::Pad;
 use crate::piano::Piano;
 use crate::resample::Oversampler;
 use crate::rig::{Amp, Recording, TIMES};
+use crate::voice::Voice;
 
 // ANCHOR: controls
 pub const SOURCE: usize = 0;
@@ -46,7 +47,7 @@ pub const CONTROLS: usize = 24;
 
 /// Each control's lowest, highest and starting value.
 pub const RANGES: [(f64, f64, f64); CONTROLS] = [
-    (0.0, 6.0, 0.0),   // instrument
+    (0.0, 7.0, 0.0),   // instrument
     (0.0, 2.0, 0.5),   // into the chain, volts at full scale
     (0.0, 1.0, 0.0),   // pedal in
     (0.0, 1.0, 0.5),   // drive
@@ -80,6 +81,7 @@ pub const SYNTH_BASS: usize = 3;
 pub const PAD: usize = 4;
 pub const RECORDING: usize = 5;
 pub const BASS_GUITAR: usize = 6;
+pub const VOICE: usize = 7;
 
 pub struct Chain {
     sample_rate: f64,
@@ -90,6 +92,7 @@ pub struct Chain {
     organ: Organ,
     bass: Bass,
     pad: Pad,
+    voice: Voice,
     recording: Recording,
     pedal: Pedal,
     over: Oversampler,
@@ -121,6 +124,7 @@ impl Chain {
             organ,
             bass: Bass::new(sample_rate),
             pad,
+            voice: Voice::new(sample_rate),
             recording: Recording::default(),
             pedal: Pedal::new(sample_rate),
             over: Oversampler::new(TIMES),
@@ -158,6 +162,7 @@ impl Chain {
             SYNTH_BASS => Some(&mut self.bass),
             PAD => Some(&mut self.pad),
             BASS_GUITAR => Some(&mut self.bass_guitar),
+            VOICE => Some(&mut self.voice),
             _ => None,
         }
     }
@@ -178,6 +183,7 @@ impl Instrument for Chain {
         self.organ.note_off(note);
         self.bass.note_off(note);
         self.pad.note_off(note);
+        self.voice.note_off(note);
     }
 
     fn set(&mut self, control: usize, value: f64) {

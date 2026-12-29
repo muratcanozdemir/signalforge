@@ -41,3 +41,4 @@ pub mod spring;
 pub mod svf;
 pub mod svt;
 pub mod tubes;
+pub mod voice;

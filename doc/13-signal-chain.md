@@ -20,6 +20,7 @@ and something is done to what comes out. Here the pieces of the earlier pages st
 <option value="4">pad</option>
 <option value="5">your recording</option>
 <option value="6">bass guitar</option>
+<option value="7">singing voice</option>
 </select></label>
 <label>Recording <input type="file" class="recording" data-source="5" accept="audio/*"></label>
 <label>Strength <input type="range" data-control="1" min="0" max="2" step="0.05" value="0.5"> <output></output> V</label>
