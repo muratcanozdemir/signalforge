@@ -5,12 +5,47 @@ use std::f64::consts::TAU;
 
 use crate::delay::Delay;
 use crate::instrument::{Controls, Instrument, frequency};
-use crate::phrase::{Act, PHRASES, Player};
+use crate::phrase::{Act, BASS_PHRASES, PHRASES, Phrase, Player};
 use crate::svf::Svf;
 
 pub const STRINGS: usize = 6;
-/// The lowest note a string can hold: a low C, below a guitar's E.
-const LOWEST_HZ: f64 = 60.0;
+/// What makes one stringed instrument another.
+struct Kind {
+    /// The lowest note a string can hold.
+    lowest_hz: f64,
+    /// How many of the `STRINGS` it has.
+    strings: usize,
+    /// Pick point, pickup place, brightness, sustain, volume and tone to start with.
+    start: [f64; 6],
+    /// How much noise the pick or finger makes, and how sharp its edge is.
+    scrape: f64,
+    hard: f64,
+    /// Where the pickup and its cable resonate with the tone control shut.
+    coil_hz: f64,
+    phrases: &'static [Phrase; 3],
+}
+
+const SIX: Kind = Kind {
+    // A low C, below a guitar's E.
+    lowest_hz: 60.0,
+    strings: STRINGS,
+    start: [0.15, 0.2, 0.7, 4.0, 0.6, 0.6],
+    scrape: 0.3,
+    hard: 1.0,
+    coil_hz: 1_500.0,
+    phrases: &PHRASES,
+};
+
+/// A bass guitar, plucked with the fingers. Its low E is an octave under the guitar's.
+const FOUR: Kind = Kind {
+    lowest_hz: 30.0,
+    strings: 4,
+    start: [0.22, 0.18, 0.5, 6.0, 0.8, 0.5],
+    scrape: 0.08,
+    hard: 0.35,
+    coil_hz: 1_000.0,
+    phrases: &BASS_PHRASES,
+};
 
 const PICK: usize = 0;
 const PICKUP: usize = 1;
@@ -51,6 +86,7 @@ struct Voice {
 }
 
 pub struct Guitar {
+    kind: &'static Kind,
     sample_rate: f64,
     controls: Controls<7>,
     strings: [Voice; STRINGS],
@@ -63,21 +99,32 @@ pub struct Guitar {
 
 impl Guitar {
     pub fn new(sample_rate: f64) -> Self {
-        let longest = (sample_rate / LOWEST_HZ) as usize + 2;
+        Guitar::of(&SIX, sample_rate)
+    }
+
+    /// The same strings and pickup, four of them and an octave down.
+    pub fn bass(sample_rate: f64) -> Self {
+        Guitar::of(&FOUR, sample_rate)
+    }
+
+    fn of(kind: &'static Kind, sample_rate: f64) -> Self {
+        let longest = (sample_rate / kind.lowest_hz) as usize + 2;
+        let [pick, pickup, brightness, sustain, volume, tone] = kind.start;
         let plane = || Plane {
             line: Delay::new(longest),
             last: 0.0,
             stiff: [0.0; SECTIONS],
         };
         Guitar {
+            kind,
             sample_rate,
             controls: Controls::new([
-                (0.05, 0.5, 0.15), // where the string is picked, as a fraction from the bridge
-                (0.05, 0.5, 0.2),  // where the pickup listens
-                (0.0, 1.0, 0.7),   // brightness
-                (0.3, 10.0, 4.0),  // sustain, seconds
-                (0.0, 1.0, 0.6),   // volume
-                (0.0, 1.0, 0.6),   // tone: where the pickup and its cable resonate
+                (0.05, 0.5, pick),   // where the string is picked, as a fraction from the bridge
+                (0.05, 0.5, pickup), // where the pickup listens
+                (0.0, 1.0, brightness),
+                (0.3, 10.0, sustain), // seconds
+                (0.0, 1.0, volume),
+                (0.0, 1.0, tone), // where the pickup and its cable resonate
                 (0.0, PHRASES.len() as f64, 0.0), // phrase
             ]),
             strings: std::array::from_fn(|_| Voice {
@@ -99,7 +146,7 @@ impl Guitar {
     /// Does what the phrase's hand does in this sample.
     fn play_phrase(&mut self) {
         let chosen = self.controls.get(PHRASE).round() as usize;
-        let Some(phrase) = chosen.checked_sub(1).and_then(|i| PHRASES.get(i)) else {
+        let Some(phrase) = chosen.checked_sub(1).and_then(|i| self.kind.phrases.get(i)) else {
             return;
         };
         match self.player.advance(phrase, self.sample_rate) {
@@ -159,22 +206,27 @@ impl Instrument for Guitar {
             return self.note_off(note);
         }
         // The same note again, else a released string, else the one plucked longest ago.
-        let slot = self
-            .strings
+        let have = self.kind.strings;
+        let slot = self.strings[..have]
             .iter()
             .position(|s| s.note == note && s.period > 0.0)
-            .or_else(|| self.strings.iter().position(|s| !s.held && s.period == 0.0))
+            .or_else(|| {
+                self.strings[..have]
+                    .iter()
+                    .position(|s| !s.held && s.period == 0.0)
+            })
             .unwrap_or_else(|| {
-                (0..STRINGS)
+                (0..have)
                     .max_by_key(|&i| (!self.strings[i].held, self.strings[i].age))
                     .unwrap_or(0)
             });
-        let hz = frequency(note).max(LOWEST_HZ);
+        let hz = frequency(note).max(self.kind.lowest_hz);
         let period = self.sample_rate / hz;
         // No two plucks land in quite the same place.
         let pick = self.controls.get(PICK) * (1.0 + 0.1 * noise(&mut self.seed));
         // A gentle touch is duller.
-        let hard = 0.1 + 0.75 * velocity.min(1.0);
+        let hard = self.kind.hard * (0.1 + 0.75 * velocity.min(1.0));
+        let scraping = self.kind.scrape;
         let string = &mut self.strings[slot];
         string.note = note;
         string.held = true;
@@ -200,7 +252,7 @@ impl Instrument for Guitar {
             if n >= shift {
                 scrape -= noise(late);
             }
-            side + 0.3 * scrape
+            side + scraping * scrape
         };
         // Once through to find the average and where the smoothing ends up, as the period comes
         // round on itself. The average is taken out, or the string would carry an offset.
@@ -308,7 +360,7 @@ impl Instrument for Guitar {
         // The pickup's coil and the cable's capacitance ring together at a few kilohertz: much
         // of an electric guitar's voice. The tone control adds capacitance and lowers it.
         self.steady += (sum - self.steady) * TAU * 15.0 / rate;
-        let hz = 1_500.0 * 3.0_f64.powf(c.get(TONE));
+        let hz = self.kind.coil_hz * 3.0_f64.powf(c.get(TONE));
         let voiced = self.pickup.advance(sum - self.steady, hz, 1.8, rate).low;
         // ANCHOR_END: coil
         0.7 * c.get(VOLUME) * voiced

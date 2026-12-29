@@ -26,6 +26,15 @@ pub const T12AX7: Triode = Triode {
     kvb: 300.0,
 };
 
+/// The octal twin triode of the early Ampegs, from Koren's library.
+pub const T6SL7: Triode = Triode {
+    mu: 75.89,
+    ex: 1.233,
+    kg1: 1735.2,
+    kp: 1725.27,
+    kvb: 7.0,
+};
+
 /// ln(1 + eᵃ) and its slope, without overflowing.
 fn softplus(a: f64) -> (f64, f64) {
     if a > 30.0 {

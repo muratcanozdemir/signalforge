@@ -46,13 +46,13 @@ pub const CONTROLS: usize = 24;
 
 /// Each control's lowest, highest and starting value.
 pub const RANGES: [(f64, f64, f64); CONTROLS] = [
-    (0.0, 5.0, 0.0),   // instrument
+    (0.0, 6.0, 0.0),   // instrument
     (0.0, 2.0, 0.5),   // into the chain, volts at full scale
     (0.0, 1.0, 0.0),   // pedal in
     (0.0, 1.0, 0.5),   // drive
     (0.0, 1.0, 0.5),   // pedal tone
     (0.0, 1.0, 0.5),   // pedal level
-    (0.0, 5.0, 1.0),   // amp: none, then the five
+    (0.0, 6.0, 1.0),   // amp: none, then the six
     (0.0, 1.0, 0.4),   // amp volume
     (0.0, 1.0, 0.6),   // treble, or the only tone knob
     (0.0, 1.0, 0.5),   // bass
@@ -79,11 +79,13 @@ pub const ORGAN: usize = 2;
 pub const SYNTH_BASS: usize = 3;
 pub const PAD: usize = 4;
 pub const RECORDING: usize = 5;
+pub const BASS_GUITAR: usize = 6;
 
 pub struct Chain {
     sample_rate: f64,
     controls: Controls<CONTROLS>,
     guitar: Guitar,
+    bass_guitar: Guitar,
     piano: Piano,
     organ: Organ,
     bass: Bass,
@@ -91,8 +93,8 @@ pub struct Chain {
     recording: Recording,
     pedal: Pedal,
     over: Oversampler,
-    /// All five, built at the start: building one takes too long to do while sound is playing.
-    amps: [(Amp, Cabinet); 5],
+    /// All six, built at the start: building one takes too long to do while sound is playing.
+    amps: [(Amp, Cabinet); 6],
     /// A measured response of the player's own, used in place of whichever cabinet it is.
     impulse: Impulse,
     chorus: Chorus,
@@ -114,6 +116,7 @@ impl Chain {
             sample_rate,
             controls: Controls::new(RANGES),
             guitar: Guitar::new(sample_rate),
+            bass_guitar: Guitar::bass(sample_rate),
             piano: Piano::new(sample_rate),
             organ,
             bass: Bass::new(sample_rate),
@@ -154,6 +157,7 @@ impl Chain {
             ORGAN => Some(&mut self.organ),
             SYNTH_BASS => Some(&mut self.bass),
             PAD => Some(&mut self.pad),
+            BASS_GUITAR => Some(&mut self.bass_guitar),
             _ => None,
         }
     }
@@ -169,6 +173,7 @@ impl Instrument for Chain {
     fn note_off(&mut self, note: u8) {
         // Whichever was playing when the key went down.
         self.guitar.note_off(note);
+        self.bass_guitar.note_off(note);
         self.piano.note_off(note);
         self.organ.note_off(note);
         self.bass.note_off(note);
@@ -179,6 +184,7 @@ impl Instrument for Chain {
         self.controls.set(control, value);
         if control == PHRASE {
             self.guitar.set(crate::guitar::PHRASE, value);
+            self.bass_guitar.set(crate::guitar::PHRASE, value);
         }
         if (DRIVE..=PRESENCE).contains(&control) {
             self.turn_knobs();
