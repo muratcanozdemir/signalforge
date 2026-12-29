@@ -205,6 +205,7 @@ const instruments = {
   voice: { kind: 23, top: 4000, first: 43, pad: vowelPad },
   talkbox: { kind: 23, top: 4000, first: 40, pad: vowelPad, preset: [[8, 1]] },
   tract: { kind: 24, top: 4000, first: 43, pad: tubePad },
+  vocoder: { kind: 25, top: 8000, first: 36 },
   chain: { kind: 16, top: 8000, first: 40 },
   drums: { kind: 7, top: 16000, bench: () => [], grid: drumGrid },
 };

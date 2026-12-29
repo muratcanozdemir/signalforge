@@ -26,6 +26,7 @@ browser.
 | [Solid-state clean combo](https://muratcanozdemir.github.io/signalforge/20-jazz-chorus.html) | a Roland JC-120-style amp: transistor preamp and stereo chorus |
 | [Singing voice](https://muratcanozdemir.github.io/signalforge/21-singing-voice.html) | vowels made from a buzz and a few resonances, and a talk box for the guitar |
 | [Vocal tract](https://muratcanozdemir.github.io/signalforge/22-vocal-tract.html) | a throat and mouth to reshape by hand, as a tube that waves run along |
+| [Vocoder](https://muratcanozdemir.github.io/signalforge/23-vocoder.html) | the robot voice: speech's shape on a synthesizer's sound, with your own recordings if you like |
 | [Signal chain](https://muratcanozdemir.github.io/signalforge/13-signal-chain.html) | an instrument, the pedal, any of the amps and effects in one line, to make a sound of your own |
 | [Match the sound](https://muratcanozdemir.github.io/signalforge/14-match-the-sound.html) | a game: rebuild a hidden sound with the chain, and get a score |
 | [Studio bass combo](https://muratcanozdemir.github.io/signalforge/15-bass-combo.html) | an Ampeg B-15-style valve bass amp, with a bass guitar to play it |

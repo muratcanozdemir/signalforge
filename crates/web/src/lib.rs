@@ -19,6 +19,7 @@ use dsp::pad::Pad;
 use dsp::piano::Piano;
 use dsp::rig::Rig;
 use dsp::tract::Tract;
+use dsp::vocoder::Vocoder;
 use dsp::voice::Voice;
 
 /// The size of the block that an AudioWorklet asks for. The output holds left, then right.
@@ -65,6 +66,7 @@ pub extern "C" fn init(sample_rate: f64, kind: u32) {
         22 => Box::new(Rig::jc(sample_rate)),
         23 => Box::new(Voice::new(sample_rate)),
         24 => Box::new(Tract::new(sample_rate)),
+        25 => Box::new(Vocoder::new(sample_rate)),
         _ => Box::new(Piano::new(sample_rate)),
     };
     INSTRUMENT.set(Some(instrument));
