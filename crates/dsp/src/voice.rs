@@ -194,7 +194,7 @@ impl Voice {
 
     // ANCHOR: sing
     /// The buzz of every singer. Their notes differ, but they share one mouth.
-    fn buzz(&mut self) -> f64 {
+    pub(crate) fn buzz(&mut self) -> f64 {
         let c = self.controls;
         let rate = self.sample_rate;
         // More effort, faster closing, more high harmonics.
