@@ -196,6 +196,8 @@ const instruments = {
   "svt-bench": { kind: 18, top: 4000, bench: () => [], preset: [[2, 4]] },
   gk: { kind: 19, top: 8000, first: 28 },
   "gk-bench": { kind: 19, top: 8000, bench: () => [], preset: [[2, 4]] },
+  blackface: { kind: 20, top: 8000, first: 40 },
+  "blackface-bench": { kind: 20, top: 8000, bench: () => [], preset: [[2, 4], [15, 0]] },
   chain: { kind: 16, top: 8000, first: 40 },
   drums: { kind: 7, top: 16000, bench: () => [], grid: drumGrid },
 };

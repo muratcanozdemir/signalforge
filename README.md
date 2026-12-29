@@ -21,6 +21,7 @@ browser.
 | [Big tweed combo](https://muratcanozdemir.github.io/signalforge/10-tweed-bassman.html) | a Fender Bassman 5F6-A-style amp, with its three tone controls and speaker feedback |
 | [British stack](https://muratcanozdemir.github.io/signalforge/11-british-stack.html) | Marshall JTM45 and "Plexi"-style heads |
 | [Chime combo](https://muratcanozdemir.github.io/signalforge/12-chime.html) | a Vox AC30 Top Boost-style amp |
+| [Blackface combo](https://muratcanozdemir.github.io/signalforge/18-blackface.html) | a Fender Deluxe Reverb-style amp: scooped tone, spring reverb and tremolo |
 | [Signal chain](https://muratcanozdemir.github.io/signalforge/13-signal-chain.html) | an instrument, the pedal, any of the amps and effects in one line, to make a sound of your own |
 | [Match the sound](https://muratcanozdemir.github.io/signalforge/14-match-the-sound.html) | a game: rebuild a hidden sound with the chain, and get a score |
 | [Studio bass combo](https://muratcanozdemir.github.io/signalforge/15-bass-combo.html) | an Ampeg B-15-style valve bass amp, with a bass guitar to play it |

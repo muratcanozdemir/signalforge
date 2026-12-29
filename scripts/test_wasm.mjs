@@ -22,6 +22,7 @@ const playable = [
   { name: "b15", kind: 17, note: 40 },
   { name: "svt", kind: 18, note: 40 },
   { name: "gk", kind: 19, note: 40 },
+  { name: "blackface", kind: 20, note: 52 },
   // The chain runs an amp and a pedal and every effect at once, so its floor is lower: still twice
   // as fast as it plays. These are the controls that `reference` sets.
   { name: "chain", kind: 16, note: 52, floor: 2, set: [[2, 1], [6, 5], [13, 1], [14, 2], [15, 0.5], [17, 0.5], [20, 0.5]] },

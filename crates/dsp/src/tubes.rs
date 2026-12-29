@@ -49,6 +49,20 @@ pub const T12BH7: Triode = Triode {
     ..T12AU7
 };
 
+/// A triode between the other two in gain, that drives more current: inverters and reverbs.
+pub const T12AT7: Triode = Triode {
+    mu: 60.0,
+    ex: 1.35,
+    kg1: 460.0,
+    kp: 300.0,
+    kvb: 300.0,
+};
+/// Both halves of one side by side, passing twice the current.
+pub const T12AT7_PAIR: Triode = Triode {
+    kg1: 230.0,
+    ..T12AT7
+};
+
 /// ln(1 + eᵃ) and its slope, without overflowing.
 fn softplus(a: f64) -> (f64, f64) {
     if a > 30.0 {
