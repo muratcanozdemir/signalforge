@@ -42,4 +42,5 @@ pub mod svf;
 pub mod svt;
 pub mod tract;
 pub mod tubes;
+pub mod vocoder;
 pub mod voice;
