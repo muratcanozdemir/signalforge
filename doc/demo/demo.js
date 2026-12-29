@@ -341,6 +341,23 @@ function loadImpulse(root, audio) {
   });
 }
 
+/** A phrase comes round again until it is told to stop. */
+function stopPlaying(root) {
+  const plays = root.querySelector("select.plays");
+  if (!plays) return;
+  const stop = document.createElement("button");
+  stop.type = "button";
+  stop.textContent = "Stop playing";
+  const show = () => (stop.disabled = plays.value === "0");
+  plays.addEventListener("change", show);
+  stop.addEventListener("click", () => {
+    plays.value = "0";
+    plays.dispatchEvent(new Event("change"));
+  });
+  plays.after(stop);
+  show();
+}
+
 function setUp(root, audio, { top, first, bench, grid, preset = [] }) {
   const inputs = [...root.querySelectorAll("[data-control]")];
   const apply = (input) => audio.send("set_control", Number(input.dataset.control), Number(input.value));
@@ -352,6 +369,7 @@ function setUp(root, audio, { top, first, bench, grid, preset = [] }) {
   for (const [control, value] of preset) audio.send("set_control", control, value);
   loadRecording(root, audio);
   loadImpulse(root, audio);
+  stopPlaying(root);
   grid?.(root, audio);
   if (!bench) {
     keyboard(root, audio, first);

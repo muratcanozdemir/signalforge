@@ -17,7 +17,7 @@ sound. From here on it is also what you play through the amps.
 <label>Sustain <input type="range" data-control="3" min="0.3" max="10" step="0.1" value="4"> <output></output> s</label>
 <label>Volume <input type="range" data-control="4" min="0" max="1" step="0.05" value="0.6"> <output></output></label>
 <label>Tone <input type="range" data-control="5" min="0" max="1" step="0.05" value="0.6"> <output></output></label>
-<label>Plays <select data-control="6">
+<label>Plays <select class="plays" data-control="6">
 <option value="0">your keys only</option>
 <option value="1">strummed chords</option>
 <option value="2">picked arpeggio</option>
@@ -30,7 +30,7 @@ Six strings, so six notes at once. Hold a key to let its string ring. Both place
 from the bridge, as a fraction of the string.
 
 A key is not a hand. Set **Plays** to one of the three pieces to hear the strings strummed and
-picked, then go on turning the knobs.
+picked, then go on turning the knobs. The piece repeats until you press **Stop playing**.
 
 ## Compare
 
