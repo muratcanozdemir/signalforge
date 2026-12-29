@@ -124,6 +124,22 @@ try {
       if (playable) await key("keyUp", "a");
       console.log(`${page} #${i}: peak ${peak.toFixed(2)}`);
 
+      // Dragging on a vowel pad must move the formants: its top right corner is "ee"'s side.
+      if (await run(`!!${root}.querySelector("canvas.pad")`)) {
+        const box = await run(`(() => {
+          const pad = ${root}.querySelector("canvas.pad");
+          pad.scrollIntoView({ block: "center" });
+          const { left, top, width, height } = pad.getBoundingClientRect();
+          return { left, top, width, height };
+        })()`);
+        const at = { x: box.left + 0.05 * box.width, y: box.top + 0.05 * box.height, button: "left", clickCount: 1 };
+        await call("Input.dispatchMouseEvent", { type: "mousePressed", ...at });
+        await call("Input.dispatchMouseEvent", { type: "mouseReleased", ...at });
+        const formants = await run(`[0, 1].map((n) => Number(${root}.querySelector('input[data-control="' + n + '"]').value))`);
+        assert(formants[0] < 300 && formants[1] > 2200, `${page} #${i}: the pad gave ${formants}`);
+        console.log(`${page} #${i}: the vowel pad drags`);
+      }
+
       // A speaker of one's own: a small WAV file, made here and handed to the file input.
       if (await run(`!!${root}.querySelector("input.impulse")`)) {
         await run(`(() => {

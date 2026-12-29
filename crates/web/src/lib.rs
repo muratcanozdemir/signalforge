@@ -18,6 +18,7 @@ use dsp::overdrive::{Overdrive, OverdriveBench};
 use dsp::pad::Pad;
 use dsp::piano::Piano;
 use dsp::rig::Rig;
+use dsp::voice::Voice;
 
 /// The size of the block that an AudioWorklet asks for. The output holds left, then right.
 const BLOCK: usize = 128;
@@ -61,6 +62,7 @@ pub extern "C" fn init(sample_rate: f64, kind: u32) {
         20 => Box::new(Rig::blackface(sample_rate)),
         21 => Box::new(Rig::jcm(sample_rate)),
         22 => Box::new(Rig::jc(sample_rate)),
+        23 => Box::new(Voice::new(sample_rate)),
         _ => Box::new(Piano::new(sample_rate)),
     };
     INSTRUMENT.set(Some(instrument));

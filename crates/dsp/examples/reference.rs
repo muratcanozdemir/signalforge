@@ -1,4 +1,4 @@
-//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid`, `pad`, `organ`, `drums`, `guitar`, `overdrive` `tweed`, `bassman`, `jtm45`, `plexi`, `chime`, `b15`, `svt`, `gk`, `blackface`, `jcm800`, `jc120` or `chain`.
+//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid`, `pad`, `organ`, `drums`, `guitar`, `overdrive` `tweed`, `bassman`, `jtm45`, `plexi`, `chime`, `b15`, `svt`, `gk`, `blackface`, `jcm800`, `jc120`, `voice` or `chain`.
 
 use dsp::acid::{Acid, FIRST_STEP};
 use dsp::bass::Bass;
@@ -12,6 +12,7 @@ use dsp::overdrive::Overdrive;
 use dsp::pad::Pad;
 use dsp::piano::Piano;
 use dsp::rig::Rig;
+use dsp::voice::Voice;
 
 /// The instrument of that name, with something to play.
 fn instrument(name: &str) -> Box<dyn Instrument> {
@@ -97,6 +98,11 @@ fn instrument(name: &str) -> Box<dyn Instrument> {
             let mut rig = Rig::jc(RATE);
             rig.note_on(52, 0.8);
             Box::new(rig)
+        }
+        "voice" => {
+            let mut voice = Voice::new(RATE);
+            voice.note_on(52, 0.8);
+            Box::new(voice)
         }
         "chain" => {
             let mut chain = Chain::new(RATE);
