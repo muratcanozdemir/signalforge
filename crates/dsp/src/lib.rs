@@ -33,4 +33,5 @@ pub mod power;
 pub mod resample;
 pub mod rig;
 pub mod svf;
+pub mod svt;
 pub mod tubes;

@@ -192,6 +192,8 @@ const instruments = {
   "bassman-bench": { kind: 12, top: 8000, bench: () => [], preset: [[2, 4]] },
   b15: { kind: 17, top: 4000, first: 28 },
   "b15-bench": { kind: 17, top: 4000, bench: () => [], preset: [[2, 4]] },
+  svt: { kind: 18, top: 4000, first: 28 },
+  "svt-bench": { kind: 18, top: 4000, bench: () => [], preset: [[2, 4]] },
   chain: { kind: 16, top: 8000, first: 40 },
   drums: { kind: 7, top: 16000, bench: () => [], grid: drumGrid },
 };

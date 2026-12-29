@@ -3,7 +3,7 @@
 
 use std::f64::consts::TAU;
 
-use crate::tubes::{P6L6, P6V6, Pentode, TWO_EL34, TWO_EL84, grid};
+use crate::tubes::{P6L6, P6V6, Pentode, THREE_6550, TWO_EL34, TWO_EL84, grid};
 
 /// What sets one amp's output stage apart from another's.
 #[derive(Clone, Copy)]
@@ -24,12 +24,23 @@ pub struct Stage {
     /// What feeds the screens, and the current the preamp takes through it.
     dropper: f64,
     preamp: f64,
+    /// Where the dropper hangs, as a share of the supply.
+    tap: f64,
     /// The plate swing that counts as full scale.
     full: f64,
     /// Below this the transformer's inductance is too little to hold the load up.
     pub transformer_hz: f64,
     /// Where the speaker in its box resonates.
     pub speaker_hz: f64,
+    /// A big stage: followers drive the grids directly, with no capacitor to charge, and diodes
+    /// stop the plates going below zero when the transformer kicks back.
+    direct: bool,
+}
+
+impl Stage {
+    pub const fn bias(&self) -> f64 {
+        self.bias
+    }
 }
 
 /// A 5E3: 6V6 tubes biased by a shared cathode resistor, and a soft valve rectifier.
@@ -45,9 +56,11 @@ pub const DELUXE: Stage = Stage {
     reservoir: 16e-6,
     dropper: 8_200.0,
     preamp: 0.004,
+    tap: 1.0,
     full: 300.0,
     transformer_hz: 45.0,
     speaker_hz: 115.0,
+    direct: false,
 };
 
 /// A 5F6-A: 6L6-type tubes with fixed bias, a stiffer rectifier and much more reservoir.
@@ -64,9 +77,11 @@ pub const BASSMAN_POWER: Stage = Stage {
     // The choke and the screen resistors.
     dropper: 500.0,
     preamp: 0.01,
+    tap: 1.0,
     full: 400.0,
     transformer_hz: 30.0,
     speaker_hz: 95.0,
+    direct: false,
 };
 
 /// A JTM45: KT66 tubes, here taken to be like the 6L6 they are close to.
@@ -91,9 +106,11 @@ pub const PLEXI_POWER: Stage = Stage {
     reservoir: 50e-6,
     dropper: 200.0,
     preamp: 0.012,
+    tap: 1.0,
     full: 450.0,
     transformer_hz: 20.0,
     speaker_hz: 125.0,
+    direct: false,
 };
 
 /// An AC30: four EL84s biased by one small cathode resistor, running hot.
@@ -109,9 +126,11 @@ pub const VOX_POWER: Stage = Stage {
     reservoir: 16e-6,
     dropper: 200.0,
     preamp: 0.006,
+    tap: 1.0,
     full: 270.0,
     transformer_hz: 40.0,
     speaker_hz: 105.0,
+    direct: false,
 };
 
 /// A B-15NC: 6L6GC tubes biased by a shared cathode resistor, a low-loss valve rectifier and a
@@ -128,9 +147,33 @@ pub const PORTAFLEX_POWER: Stage = Stage {
     reservoir: 40e-6,
     dropper: 1_750.0,
     preamp: 0.008,
+    tap: 1.0,
     full: 370.0,
     transformer_hz: 22.0,
     speaker_hz: 60.0,
+    direct: false,
+};
+
+/// An SVT: six 6550 with fixed bias, screens at half the plates' voltage from a tap on the
+/// supply, and silicon rectifiers into a big reservoir. Followers drive the grids directly, which
+/// is a "coupling capacitor" too large to matter and no blocking.
+pub const SVT_POWER: Stage = Stage {
+    tube: THREE_6550,
+    coupling: 1.0,
+    leak: 47_000.0,
+    bias: -38.0,
+    cathode: None,
+    load: 475.0,
+    unloaded: 660.0,
+    rectifier: 25.0,
+    reservoir: 50e-6,
+    dropper: 300.0,
+    preamp: 0.02,
+    tap: 0.5,
+    full: 580.0,
+    transformer_hz: 20.0,
+    speaker_hz: 70.0,
+    direct: true,
 };
 
 /// One output tube with the capacitor that brings it its signal.
@@ -146,6 +189,11 @@ impl Side {
     /// The grid sits behind a capacitor. Driven past the cathode, it draws current, which charges
     /// the capacitor and pushes the tube's bias colder until the charge leaks away.
     fn advance(&mut self, stage: &Stage, signal: f64, cathode: f64, step: f64) {
+        // Driven by followers there is no capacitor to charge: the grid goes where it is put.
+        if stage.direct {
+            self.grid = signal - self.held;
+            return;
+        }
         let step_over_c = step / stage.coupling;
         let mut v = self.grid;
         for _ in 0..8 {
@@ -449,6 +497,11 @@ impl PushPull {
                 break;
             }
         }
+        // The kick of a coil when both sides let go has nowhere to stop in this model; diodes,
+        // where the stage has them, hold each plate at or above zero.
+        if self.of.direct {
+            u = u.clamp(-rest.max(0.0), rest.max(0.0));
+        }
         self.swing = u;
         self.drive = plates[0] - plates[1];
         self.transformer.take(u);
@@ -459,7 +512,7 @@ impl PushPull {
         // so the supply dips and recovers: notes bloom.
         let screens = tube.screen(one, vs) + tube.screen(two, vs);
         let tubes = plates[0] + plates[1] + screens;
-        let dropper = (self.supply - self.screen) / self.of.dropper;
+        let dropper = (self.of.tap * self.supply - self.screen) / self.of.dropper;
         let charging = ((self.of.unloaded - self.supply) / self.of.rectifier).max(0.0);
         let drawn = plates[0] + plates[1] + dropper;
         self.supply += self.step / self.of.reservoir * (charging - drawn);
