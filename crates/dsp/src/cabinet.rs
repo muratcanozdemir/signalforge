@@ -152,6 +152,26 @@ pub const EIGHT_TENS: Voice = Voice {
     reflections: [(0.5, 0.2), (1.2, 0.14)],
     gain: 0.55,
 };
+/// A closed bass box with four 10-inch speakers and a little horn's worth of top.
+pub const BASS_FOUR_TENS: Voice = Voice {
+    low_cut: 50.0,
+    low_q: 1.0,
+    bands: [
+        (85.0, 1.5, 3.0),
+        (280.0, 1.0, -1.5),
+        (650.0, 2.0, -1.5),
+        (1_300.0, 3.0, 1.0),
+        (1_900.0, 4.0, -1.5),
+        (2_600.0, 3.0, 3.0),
+        (3_300.0, 4.0, -2.0),
+        (4_200.0, 4.0, 3.0),
+        (5_200.0, 5.0, -3.0),
+        (6_000.0, 5.0, 2.0),
+    ],
+    top: 7_000.0,
+    reflections: [(0.45, 0.2), (1.1, 0.12)],
+    gain: 0.6,
+};
 // ANCHOR_END: voices
 
 /// A second-order filter, as its difference equation.

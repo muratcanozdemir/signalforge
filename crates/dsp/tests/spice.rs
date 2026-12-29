@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use dsp::chime::Chime;
 use dsp::deluxe::{Front, Inverter};
+use dsp::gk::{Gk, Knobs, START};
 use dsp::head::{BASSMAN, Design, Head, JTM45, PLEXI};
 use dsp::overdrive::Clipper;
 use dsp::portaflex;
@@ -1010,4 +1011,89 @@ fn svt_output_stage_playing_softly() {
 #[ignore = "needs ngspice"]
 fn svt_output_stage_driven_hard() {
     output_stage(&SVT_OUTPUT, 25.0);
+}
+
+/// The whole solid-state preamp, with every voicing switch in, the volume halfway and the boost
+/// full, driven until the transistor clips. Op-amps are ideal and the switches plain resistors.
+fn gk(size: f64) {
+    let (hz, n) = (440.0, 4000);
+    let op = |name: &str, plus: &str, minus: &str, out: &str| {
+        format!("E{name} {out} 0 {plus} {minus} 1e7\n")
+    };
+    let mid = |x: &str, from: &str, out: &str, across: &str, tap: &str| {
+        format!(
+            "Ra{x} {from} near{x} 12k\nRb{x} {out} far{x} 12k\nCa{x} near{x} far{x} {across}\n\
+             Rs{x} near{x} s{x} 47k\nRu{x} s{x} w{x} 25010\nRd{x} w{x} far{x} 25010\n\
+             Ct{x} w{x} m{x} {tap}\nRi{x} {from} m{x} 470k\nRf{x} {out} m{x} 470k\n{}",
+            op(x, "0", &format!("m{x}"), out),
+        )
+    };
+    let netlist = format!(
+        "{}Rj jack a 12k\nC2 a plus 0.1u\nR4 plus 0 1meg\nC6 plus 0 100p\n{}R5 o1 minus 33k\n\
+         C7 o1 minus 560p\nC11 minus c 10u\nC25 c foot 0.22u\nRlo c foot 1\nR24 foot 0 3.3k\n\
+         Rvu o1 wiper 37510\nRvd wiper 0 12510\nC26 o1 bright 0.01u\nR28 wiper behind 5.6k\n\
+         R29 bright behind 470k\nRhi bright behind 1\nC21 wiper after 3.3u\n\
+         R12 after nin 12k\nC14 nin nmid 4.7n\nC15 nmid nm 4.7n\nR13 nin nm 120k\n\
+         R16 nmid nout 33k\nR19 nm nout 220k\nC20 nm nout 560p\n{}C23 nout notched 0.22u\n\
+         R22 notched 0 220k\nRthrough after p2 1e9\nRcont notched p2 1\nR27 p2 0 33k\n{}\
+         R32 o2 m2 22k\nC31 o2 m2 100p\nR30 m2 0 4.7k\nRhm o2 hin 1\n{}Clm himid lin 0.1u\n\
+         {}C49 lomid ml 47p\n\
+         Rbn lomid bn 5.6k\nRbf ends bf 5.6k\nCb bn bf 0.1u\nRbs bn bs 22k\n\
+         Rbu bs bw 25010\nRbd bw bf 25010\nRbm bw em 47k\nRtn lomid tn 5.6k\n\
+         Rtf ends tf 5.6k\nRtu tn tw 25010\nRtd tw tf 25010\nCt tw em 2.2n\n{}\
+         C61 ends s1 0.22u\nR63 s1 s2 4.7k\nR73 s2 top 12k\nRpu top gate 10\n\
+         Rpd gate r81 50010\nR81 r81 0 5.6k\nR42 gate 0 220k\n\
+         Vup up 0 15\nVdown down 0 -15\nRd up drain 4.7k\nRss source down 12k\n\
+         Cs source bypass 10u\nRbp bypass 0 100\nCo drain out 0.22u\nRl out 0 15k\n\
+         Bj drain source I = V(gate,source) <= -1.13 ? 0 : (V(drain,source) < \
+         V(gate,source) + 1.13 ? 4.6e-3 * V(drain,source) * (2 * (V(gate,source) + 1.13) - \
+         V(drain,source)) : 4.6e-3 * (V(gate,source) + 1.13) * (V(gate,source) + 1.13))\n\
+         Dg gate source d\n.model d D(IS=2.52e-9 N={})\n",
+        sine("jack", 0.0, size, hz),
+        op("1", "plus", "minus", "o1"),
+        op("n", "0", "nm", "nout"),
+        op("2", "p2", "m2", "o2"),
+        mid("h", "hin", "himid", "2.2n", "2.2n"),
+        mid("l", "lin", "lomid", "0.01u", "0.01u"),
+        op("e", "0", "em", "ends"),
+        1.752 * 0.025_85 / 0.025_865
+    );
+    let theirs = spice(
+        &format!("gk-{size}"),
+        &netlist,
+        &["ends", "drain", "out"],
+        n,
+    );
+    let mut amp = Gk::new(RATE);
+    amp.set(Knobs {
+        boost: 1.0,
+        lo_cut: false,
+        contour: true,
+        hi_boost: true,
+        ..START
+    });
+    // The switches were thrown after settling: give the capacitors time to follow.
+    for _ in 0..(3.0 * RATE) as usize {
+        amp.preamp(0.0);
+    }
+    let [ends, drain, out] = ours(n, 0.0, size, hz, |v| {
+        let l = amp.preamp(v);
+        [l.ends, l.drain, l.out]
+    });
+    // The first samples carry what is left of the 3.3 and 10 uF capacitors settling.
+    check("gk tone controls", &ends, &theirs[0], 0.01);
+    check("gk transistor", &drain, &theirs[1], 0.01);
+    check("gk preamp out", &out, &theirs[2], 0.01);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn gk_preamp_playing_softly() {
+    gk(0.002);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn gk_preamp_driven_hard() {
+    gk(0.05);
 }

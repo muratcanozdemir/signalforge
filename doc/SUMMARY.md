@@ -29,3 +29,4 @@
 
 - [15. Studio bass combo](15-bass-combo.md)
 - [16. Big bass head](16-big-bass-head.md)
+- [17. Solid-state bass head](17-solid-state-bass.md)
