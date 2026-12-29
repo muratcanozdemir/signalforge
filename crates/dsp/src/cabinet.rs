@@ -49,7 +49,7 @@ pub const ONE_TWELVE: Voice = Voice {
     top: 5_200.0,
     // Open at the back.
     reflections: [(0.29, 0.22), (1.9, -0.28)],
-    gain: 0.85,
+    gain: 0.6,
 };
 /// A bigger one with four 10-inch speakers: fuller below, brighter above.
 pub const FOUR_TENS: Voice = Voice {
@@ -69,7 +69,7 @@ pub const FOUR_TENS: Voice = Voice {
     ],
     top: 5_800.0,
     reflections: [(0.45, 0.24), (2.3, -0.18)],
-    gain: 0.85,
+    gain: 0.65,
 };
 /// The closed box of four 12-inch speakers that stood under a British head.
 pub const FOUR_TWELVES: Voice = Voice {
@@ -90,7 +90,7 @@ pub const FOUR_TWELVES: Voice = Voice {
     top: 4_700.0,
     // Closed: only the neighbouring speaker and the box's edge.
     reflections: [(0.62, 0.2), (1.1, 0.12)],
-    gain: 0.8,
+    gain: 0.55,
 };
 /// An open box with two 12-inch speakers of the old British kind, with a bright, forward top.
 pub const TWO_TWELVES: Voice = Voice {
@@ -110,7 +110,7 @@ pub const TWO_TWELVES: Voice = Voice {
     ],
     top: 6_300.0,
     reflections: [(0.38, 0.2), (2.1, -0.25)],
-    gain: 0.75,
+    gain: 0.45,
 };
 // ANCHOR_END: voices
 

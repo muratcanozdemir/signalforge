@@ -22,6 +22,12 @@ and something is done to what comes out. Here the pieces of the earlier pages st
 </select></label>
 <label>Recording <input type="file" class="recording" data-source="5" accept="audio/*"></label>
 <label>Strength <input type="range" data-control="1" min="0" max="2" step="0.05" value="0.5"> <output></output> V</label>
+<label>Guitar plays <select data-control="23">
+<option value="0">your keys only</option>
+<option value="1">strummed chords</option>
+<option value="2">picked arpeggio</option>
+<option value="3">lead line</option>
+</select></label>
 </fieldset>
 <fieldset>
 <legend>2. Overdrive pedal</legend>

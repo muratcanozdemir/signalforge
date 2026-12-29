@@ -16,6 +16,13 @@ sound. From here on it is also what you play through the amps.
 <label>Brightness <input type="range" data-control="2" min="0" max="1" step="0.05" value="0.7"> <output></output></label>
 <label>Sustain <input type="range" data-control="3" min="0.3" max="10" step="0.1" value="4"> <output></output> s</label>
 <label>Volume <input type="range" data-control="4" min="0" max="1" step="0.05" value="0.6"> <output></output></label>
+<label>Tone <input type="range" data-control="5" min="0" max="1" step="0.05" value="0.6"> <output></output></label>
+<label>Plays <select data-control="6">
+<option value="0">your keys only</option>
+<option value="1">strummed chords</option>
+<option value="2">picked arpeggio</option>
+<option value="3">lead line</option>
+</select></label>
 </p>
 </div>
 

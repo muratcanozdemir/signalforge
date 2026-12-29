@@ -22,6 +22,8 @@ const PITCH: usize = 6;
 const BASS: usize = 7;
 const MIDDLE: usize = 8;
 const PRESENCE: usize = 9;
+/// What the guitar plays by itself.
+const PHRASE: usize = 10;
 
 pub const GUITAR: usize = 0;
 pub const PIANO: usize = 1;
@@ -107,7 +109,7 @@ impl Recording {
 
 pub struct Rig {
     sample_rate: f64,
-    controls: Controls<10>,
+    controls: Controls<11>,
     guitar: Guitar,
     piano: Piano,
     organ: Organ,
@@ -162,6 +164,7 @@ impl Rig {
                 (0.0, 1.0, 0.5),                // bass, where the amp has it
                 (0.0, 1.0, 0.5),                // middle
                 (0.0, 1.0, 0.3),                // presence
+                (0.0, 3.0, 0.0),                // phrase
             ]),
             guitar: Guitar::new(sample_rate),
             piano: Piano::new(sample_rate),
@@ -223,6 +226,9 @@ impl Instrument for Rig {
 
     fn set(&mut self, control: usize, value: f64) {
         self.controls.set(control, value);
+        if control == PHRASE {
+            self.guitar.set(crate::guitar::PHRASE, value);
+        }
         // Only knobs that are inside the amp: each turn costs some arithmetic.
         if matches!(control, VOLUME | TONE | BASS | MIDDLE | PRESENCE) {
             self.turn_knobs();

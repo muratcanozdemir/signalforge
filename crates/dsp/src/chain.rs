@@ -39,8 +39,10 @@ pub const ECHO_REPEATS: usize = 19;
 pub const REVERB: usize = 20;
 pub const REVERB_SECONDS: usize = 21;
 pub const LEVEL: usize = 22;
+/// What the guitar plays by itself: 0 for only the keys.
+pub const PHRASE: usize = 23;
 /// How many controls there are.
-pub const CONTROLS: usize = 23;
+pub const CONTROLS: usize = 24;
 
 /// Each control's lowest, highest and starting value.
 pub const RANGES: [(f64, f64, f64); CONTROLS] = [
@@ -67,6 +69,7 @@ pub const RANGES: [(f64, f64, f64); CONTROLS] = [
     (0.0, 1.0, 0.0),   // reverb level
     (0.3, 4.0, 1.5),   // reverb time, seconds
     (0.0, 1.0, 0.5),   // room level
+    (0.0, 3.0, 0.0),   // guitar phrase
 ];
 // ANCHOR_END: controls
 
@@ -174,6 +177,9 @@ impl Instrument for Chain {
 
     fn set(&mut self, control: usize, value: f64) {
         self.controls.set(control, value);
+        if control == PHRASE {
+            self.guitar.set(crate::guitar::PHRASE, value);
+        }
         if (DRIVE..=PRESENCE).contains(&control) {
             self.turn_knobs();
         }

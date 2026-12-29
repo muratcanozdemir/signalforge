@@ -30,7 +30,7 @@ fn a_guitar_speaker_passes_the_middle_and_little_else() {
     for (n, voice) in ALL.into_iter().enumerate() {
         for rate in [44_100.0, 96_000.0] {
             let middle = gain(voice, 1_000.0, rate);
-            assert!((-10.0..6.0).contains(&middle), "{n}: {middle}");
+            assert!((-14.0..2.0).contains(&middle), "{n}: {middle}");
             assert!(gain(voice, 30.0, rate) < middle - 10.0, "{n}");
             assert!(gain(voice, 10_000.0, rate) < middle - 12.0, "{n}");
         }
