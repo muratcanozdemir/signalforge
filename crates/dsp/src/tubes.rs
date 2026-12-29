@@ -35,6 +35,20 @@ pub const T6SL7: Triode = Triode {
     kvb: 7.0,
 };
 
+/// The lower-gain cousin of the 12AX7, and half of a 12DW7.
+pub const T12AU7: Triode = Triode {
+    mu: 21.5,
+    ex: 1.3,
+    kg1: 1180.0,
+    kp: 84.0,
+    kvb: 300.0,
+};
+/// A driver triode, taken as a 12AU7 passing twice the current.
+pub const T12BH7: Triode = Triode {
+    kg1: 590.0,
+    ..T12AU7
+};
+
 /// ln(1 + eᵃ) and its slope, without overflowing.
 fn softplus(a: f64) -> (f64, f64) {
     if a > 30.0 {
@@ -140,6 +154,16 @@ pub const TWO_EL84: Pentode = Pentode {
     kg1: 200.85,
     kg2: 577.5,
     ..EL84
+};
+
+/// Three 6550 side by side, as one, with Koren's figures for one of them.
+pub const THREE_6550: Pentode = Pentode {
+    mu: 7.9,
+    ex: 1.35,
+    kg1: 890.0 / 3.0,
+    kg2: 4200.0 / 3.0,
+    kp: 60.0,
+    kvb: 24.0,
 };
 
 pub const P6V6: Pentode = Pentode {

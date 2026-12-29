@@ -3,7 +3,8 @@
 use std::f64::consts::TAU;
 
 use crate::cabinet::{
-    Cabinet, FOUR_TENS, FOUR_TWELVES, Impulse, ONE_FIFTEEN, ONE_TWELVE, TWO_TWELVES, Voice,
+    Cabinet, EIGHT_TENS, FOUR_TENS, FOUR_TWELVES, Impulse, ONE_FIFTEEN, ONE_TWELVE, TWO_TWELVES,
+    Voice,
 };
 use crate::chime::Chime;
 use crate::deluxe::Deluxe;
@@ -14,6 +15,7 @@ use crate::organ::Organ;
 use crate::piano::Piano;
 use crate::portaflex::Portaflex;
 use crate::resample::Oversampler;
+use crate::svt::Svt;
 
 const VOLUME: usize = 0;
 const TONE: usize = 1;
@@ -46,11 +48,12 @@ pub enum Amp {
     Head(Box<Head>),
     Chime(Box<Chime>),
     Portaflex(Box<Portaflex>),
+    Svt(Box<Svt>),
 }
 
 impl Amp {
     /// Every amp with its speaker, running at `TIMES` the sound's rate, in the order of the pages.
-    pub(crate) fn all(sample_rate: f64) -> [(Amp, Cabinet); 6] {
+    pub(crate) fn all(sample_rate: f64) -> [(Amp, Cabinet); 7] {
         let fast = sample_rate * TIMES as f64;
         let head = |design| Amp::Head(Box::new(Head::new(design, fast)));
         [
@@ -60,6 +63,7 @@ impl Amp {
             (head(PLEXI), FOUR_TWELVES),
             (Amp::Chime(Box::new(Chime::new(fast))), TWO_TWELVES),
             (Amp::Portaflex(Box::new(Portaflex::new(fast))), ONE_FIFTEEN),
+            (Amp::Svt(Box::new(Svt::new(fast))), EIGHT_TENS),
         ]
         .map(|(amp, voice)| (amp, Cabinet::new(voice, sample_rate)))
     }
@@ -72,6 +76,7 @@ impl Amp {
             // The knob that is presence elsewhere is "cut" here.
             Amp::Chime(amp) => amp.set(volume, treble, bass, presence),
             Amp::Portaflex(amp) => amp.set(volume, treble, bass),
+            Amp::Svt(amp) => amp.set(volume, treble, bass, middle),
         }
     }
 
@@ -81,6 +86,7 @@ impl Amp {
             Amp::Head(amp) => amp.advance(volts),
             Amp::Chime(amp) => amp.advance(volts),
             Amp::Portaflex(amp) => amp.advance(volts),
+            Amp::Svt(amp) => amp.advance(volts),
         }
     }
 }
@@ -150,6 +156,14 @@ impl Rig {
     pub fn portaflex(sample_rate: f64) -> Self {
         let amp = Amp::Portaflex(Box::new(Portaflex::new(sample_rate * TIMES as f64)));
         let mut rig = Rig::new(sample_rate, amp, ONE_FIFTEEN);
+        rig.controls.set(SOURCE, BASS_GUITAR as f64);
+        rig
+    }
+
+    /// The big bass head, with a bass guitar plugged in.
+    pub fn svt(sample_rate: f64) -> Self {
+        let amp = Amp::Svt(Box::new(Svt::new(sample_rate * TIMES as f64)));
+        let mut rig = Rig::new(sample_rate, amp, EIGHT_TENS);
         rig.controls.set(SOURCE, BASS_GUITAR as f64);
         rig
     }

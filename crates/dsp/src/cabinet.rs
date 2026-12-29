@@ -132,6 +132,26 @@ pub const ONE_FIFTEEN: Voice = Voice {
     reflections: [(0.8, 0.18), (1.5, 0.1)],
     gain: 0.6,
 };
+/// A tall closed box with eight 10-inch speakers: tight below, with more bite than the 15.
+pub const EIGHT_TENS: Voice = Voice {
+    low_cut: 60.0,
+    low_q: 1.0,
+    bands: [
+        (90.0, 1.5, 3.0),
+        (300.0, 1.0, -1.5),
+        (700.0, 2.0, -2.0),
+        (1_200.0, 3.0, 1.5),
+        (1_700.0, 4.0, -2.0),
+        (2_300.0, 3.0, 3.5),
+        (2_900.0, 4.0, -3.0),
+        (3_500.0, 4.0, 3.0),
+        (4_100.0, 6.0, -4.0),
+        (4_600.0, 6.0, 2.0),
+    ],
+    top: 4_800.0,
+    reflections: [(0.5, 0.2), (1.2, 0.14)],
+    gain: 0.55,
+};
 // ANCHOR_END: voices
 
 /// A second-order filter, as its difference equation.

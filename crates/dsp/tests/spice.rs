@@ -15,9 +15,14 @@ use dsp::head::{BASSMAN, Design, Head, JTM45, PLEXI};
 use dsp::overdrive::Clipper;
 use dsp::portaflex;
 use dsp::power::{
-    BASSMAN_POWER, DELUXE, JTM45_POWER, PLEXI_POWER, PORTAFLEX_POWER, PushPull, Stage, VOX_POWER,
+    BASSMAN_POWER, DELUXE, JTM45_POWER, PLEXI_POWER, PORTAFLEX_POWER, PushPull, SVT_POWER, Stage,
+    VOX_POWER,
 };
-use dsp::tubes::{P6L6, P6V6, Pentode, T6SL7, T12AX7, T12AY7, TWO_EL34, TWO_EL84, Triode};
+use dsp::svt;
+use dsp::tubes::{
+    P6L6, P6V6, Pentode, T6SL7, T12AU7, T12AX7, T12AY7, T12BH7, THREE_6550, TWO_EL34, TWO_EL84,
+    Triode,
+};
 
 const RATE: f64 = 192_000.0;
 
@@ -506,6 +511,8 @@ struct Output {
     reservoir: &'static str,
     dropper: f64,
     preamp: f64,
+    /// Where the dropper hangs, as a share of the supply.
+    tap: f64,
     /// Where the transformer gives up the bass, and where the speaker resonates.
     transformer_hz: f64,
     speaker_hz: f64,
@@ -547,6 +554,7 @@ const DELUXE_OUTPUT: Output = Output {
     reservoir: "16u",
     dropper: 8_200.0,
     preamp: 0.004,
+    tap: 1.0,
     transformer_hz: 45.0,
     speaker_hz: 115.0,
     full: 300.0,
@@ -566,6 +574,7 @@ const BASSMAN_OUTPUT: Output = Output {
     reservoir: "40u",
     dropper: 500.0,
     preamp: 0.01,
+    tap: 1.0,
     transformer_hz: 30.0,
     speaker_hz: 95.0,
     full: 400.0,
@@ -594,6 +603,7 @@ const PLEXI_OUTPUT: Output = Output {
     reservoir: "50u",
     dropper: 200.0,
     preamp: 0.012,
+    tap: 1.0,
     transformer_hz: 20.0,
     speaker_hz: 125.0,
     full: 450.0,
@@ -613,6 +623,7 @@ const CHIME_OUTPUT: Output = Output {
     reservoir: "16u",
     dropper: 200.0,
     preamp: 0.006,
+    tap: 1.0,
     transformer_hz: 40.0,
     speaker_hz: 105.0,
     full: 270.0,
@@ -658,7 +669,7 @@ fn output_stage(of: &Output, size: f64) {
          R1 g1 bias {}\nC2 b g2 {}\nR2 g2 bias {}\n{}{}\
          Bu 0 u I = V(i1) - V(i2)\n{}\
          Bcharge 0 supply I = V(supply) < {} ? ({} - V(supply)) / {} : 0\n\
-         Bdrawn supply 0 I = V(i1) + V(i2)\nRdrop supply screen {}\n\
+         Bdrawn supply 0 I = V(i1) + V(i2) + (V(tap) - V(screen)) / {}\nEtap tap 0 supply 0 {}\nRdrop tap screen {}\n\
          Bscreen screen 0 I = V(s1) + V(s2) + {}\nCs supply 0 {}\nCsc screen 0 {}\n{cathode}",
         -size,
         of.bias,
@@ -672,6 +683,8 @@ fn output_stage(of: &Output, size: f64) {
         of.unloaded,
         of.unloaded,
         of.rectifier,
+        of.dropper,
+        of.tap,
         of.dropper,
         of.preamp,
         of.reservoir,
@@ -862,6 +875,7 @@ const PORTAFLEX_OUTPUT: Output = Output {
     reservoir: "40u",
     dropper: 1_750.0,
     preamp: 0.008,
+    tap: 1.0,
     transformer_hz: 22.0,
     speaker_hz: 60.0,
     full: 370.0,
@@ -877,4 +891,123 @@ fn portaflex_output_stage_playing_softly() {
 #[ignore = "needs ngspice"]
 fn portaflex_output_stage_driven_hard() {
     output_stage(&PORTAFLEX_OUTPUT, 60.0);
+}
+
+/// The SVT's circuits, with the controls as `Svt::new` leaves them: volume 0.4, tone controls
+/// halfway and no feedback.
+#[test]
+#[ignore = "needs ngspice"]
+fn svt_preamp_inverter_and_driver() {
+    let (n, hz) = (4000, 440.0);
+    let size = 0.5;
+    let netlist = format!(
+        "{}Vrail rail 0 300\nRin jack grid 47k\nRg grid 0 5.6meg\n{}R1 rail plate 220k\n\
+         Rk cathode 0 3300\n{}Rf follower 0 47k\nCc follower out 0.1u\nRo out 0 100k\n",
+        sine("jack", 0.0, size, hz),
+        triode("1", T12AX7, "grid", "plate", "cathode"),
+        triode("2", T12AU7, "plate", "rail", "follower"),
+    );
+    let theirs = spice("svt-input", &netlist, &["follower", "out"], n);
+    let mut first = svt::input(RATE);
+    let [follower, out] = ours(n, 0.0, size, hz, |v| {
+        first.advance(v);
+        [first.voltage(svt::FOLLOWER), first.voltage(svt::OUT)]
+    });
+    check("svt follower", &follower, &theirs[0], 0.005);
+    check("svt first stage out", &out, &theirs[1], 0.005);
+
+    // Volume is linear; the tone pots, at a half turn of an audio taper, have a quarter below.
+    let size = 3.0;
+    let netlist = format!(
+        "{}Vrail rail 0 300\nCv from top 0.1u\nRvu top wiper 600.1k\nRvd wiper 0 400.1k\n{}\
+         R1 rail plate 47k\nRk cathode 0 1500\nCc plate stack 0.1u\nRs stack btop 220k\n\
+         C2 btop bwiper 0.001u\nC3 bwiper bfoot 0.01u\nRbu btop bwiper 750.1k\n\
+         Rbd bwiper bfoot 250.1k\nR8 bfoot 0 22k\nR10 bwiper twiper 120k\nC4 stack ttop 47p\n\
+         Rtu ttop twiper 750.1k\nRtd twiper tfoot 250.1k\nC5 tfoot 0 470p\n\
+         Co twiper toned 0.01u\nRo toned 0 1meg\n",
+        sine("from", 0.0, size, hz),
+        triode("1", T12AU7, "wiper", "plate", "cathode"),
+    );
+    let theirs = spice("svt-tone", &netlist, &["plate", "toned"], n);
+    let mut tone = svt::Tone::new(RATE);
+    tone.set(0.4, 0.5, 0.5);
+    for _ in 0..(3.0 * RATE) as usize {
+        tone.circuit.advance(0.0);
+    }
+    let [plate, toned] = ours(n, 0.0, size, hz, |v| {
+        tone.circuit.advance(v);
+        [
+            tone.circuit.voltage(svt::PLATE2),
+            tone.circuit.voltage(svt::TONED),
+        ]
+    });
+    check("svt second plate", &plate, &theirs[0], 0.005);
+    check("svt tone controls", &toned, &theirs[1], 0.005);
+
+    let size = 1.0;
+    let netlist = format!(
+        "{}Vrail rail 0 400\nVspeaker speaker 0 0\nRin from ga 1k\nRg ga 0 470k\n{}\
+         R1 rail pa 220k\nC1 pa 0 120p\nRk ka foot 2200\nRf foot 0 220\nRfb speaker foot 47k\n\
+         Cfb speaker foot 120p\nCc pa gb 0.1u\nRgb gb join 1meg\n{}R2 rail pb 15k\n\
+         Rk2 kb join 1000\nRt join 0 15k\n",
+        sine("from", 0.0, size, hz),
+        triode("1", T12AX7, "ga", "pa", "ka"),
+        triode("2", T12AU7, "gb", "pb", "kb"),
+    );
+    let theirs = spice("svt-inverter", &netlist, &["pb", "join"], n);
+    let mut inverter = svt::Inverter::new(RATE);
+    let [b, join] = ours(n, 0.0, size, hz, |v| {
+        inverter.circuit.advance(v);
+        let (b, join) = inverter.halves();
+        [b, join]
+    });
+    check("svt inverter plate", &b, &theirs[0], 0.005);
+    check("svt inverter cathode side", &join, &theirs[1], 0.005);
+
+    let (size, rest) = (8.0, 100.0);
+    let netlist = format!(
+        "{}Vrail rail 0 350\nC1 from grid 0.1u\nRg grid 0 470k\n{}R1 rail plate 47k\n\
+         Rk cathode 0 1800\n",
+        sine("from", rest, size, hz),
+        triode("1", T12BH7, "grid", "plate", "cathode"),
+    );
+    let theirs = spice("svt-driver", &netlist, &["plate"], n);
+    let mut driver = svt::driver(RATE, rest);
+    let [plate] = ours(n, rest, size, hz, |v| {
+        driver.advance(v);
+        [driver.voltage(svt::DRIVER_PLATE)]
+    });
+    check("svt driver plate", &plate, &theirs[0], 0.005);
+}
+
+const SVT_OUTPUT: Output = Output {
+    name: "svt",
+    stage: SVT_POWER,
+    tube: THREE_6550,
+    coupling: "1",
+    leak: "47k",
+    bias: -38.0,
+    cathode: None,
+    load: 475.0,
+    unloaded: 660.0,
+    rectifier: 25.0,
+    reservoir: "50u",
+    dropper: 300.0,
+    preamp: 0.02,
+    tap: 0.5,
+    transformer_hz: 20.0,
+    speaker_hz: 70.0,
+    full: 580.0,
+};
+
+#[test]
+#[ignore = "needs ngspice"]
+fn svt_output_stage_playing_softly() {
+    output_stage(&SVT_OUTPUT, 3.0);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn svt_output_stage_driven_hard() {
+    output_stage(&SVT_OUTPUT, 25.0);
 }
