@@ -145,11 +145,13 @@ try {
       }
 
       // A guitar that plays by itself must be heard with no key held.
-      const phrases = `[...${root}.querySelectorAll("select")].find((s) => s.options[1]?.text === "strummed chords")`;
+      const phrases = `${root}.querySelector("select.plays")`;
       if (await run(`!!${phrases}`)) {
         await run(`(() => { const s = ${phrases}; s.value = "1"; s.dispatchEvent(new Event("change")); })()`);
         await until(`the phrase on ${page} #${i}`, () => run(`Number(${root}.dataset.peak) > 0.05`));
-        console.log(`${page} #${i}: plays by itself`);
+        await run(`${phrases}.parentElement.querySelector("select.plays + button").click()`);
+        await until(`quiet after stopping on ${page} #${i}`, () => run(`Number(${root}.dataset.peak) < 0.005`));
+        console.log(`${page} #${i}: plays by itself, and stops`);
       }
     }
   }

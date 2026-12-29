@@ -25,7 +25,7 @@ resistors and the sagging power supply are all computed.
 <label>Tone <input type="range" data-control="1" min="0" max="1" step="0.05" value="0.6"> <output></output></label>
 <label>Pickup strength <input type="range" data-control="3" min="0" max="2" step="0.05" value="0.5"> <output></output> V</label>
 <label>Speaker (off, on) <input type="range" data-control="4" min="0" max="1" step="1" value="1"> <output></output></label>
-<label>Plays <select data-control="10">
+<label>Plays <select class="plays" data-control="10">
 <option value="0">your keys only</option>
 <option value="1">strummed chords</option>
 <option value="2">picked arpeggio</option>
@@ -37,7 +37,7 @@ resistors and the sagging power supply are all computed.
 </div>
 
 Start with volume near 0.3 and pick notes, then turn it to 0.8 and hit two strings together.
-**Plays** makes the guitar strum or pick by itself, which leaves your hands for the knobs.
+**Plays** makes the guitar strum or pick by itself, which leaves your hands for the knobs. It repeats until you press **Stop playing**.
 
 A recording should be a **dry** one, straight from an instrument. It stays in your browser, and
 the first minute is played round and round.

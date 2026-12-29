@@ -14,6 +14,6 @@ The last part, [Put them together](13-signal-chain.md), chains them: that is how
 own gets made. [Match the sound](14-match-the-sound.md) turns that into a game.
 
 On the pages with a guitar, **Plays** lets it strum or pick by itself, which sounds far more
-like a player than computer keys do.
+like a player than computer keys do. **Stop playing** ends it.
 
 Sound starts only when you press a button. Begin with the volume low.

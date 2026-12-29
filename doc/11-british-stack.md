@@ -28,7 +28,7 @@ changes to the copy, and then larger ones, made the sound of British rock.
 <label>Presence <input type="range" data-control="9" min="0" max="1" step="0.05" value="0.4"> <output></output></label>
 <label>Pickup strength <input type="range" data-control="3" min="0" max="2" step="0.05" value="0.5"> <output></output> V</label>
 <label>Speaker (off, on) <input type="range" data-control="4" min="0" max="1" step="1" value="1"> <output></output></label>
-<label>Plays <select data-control="10">
+<label>Plays <select class="plays" data-control="10">
 <option value="0">your keys only</option>
 <option value="1">strummed chords</option>
 <option value="2">picked arpeggio</option>
@@ -72,7 +72,7 @@ amp that the combo is [known by the album's name](https://en.wikipedia.org/wiki/
 <label>Presence <input type="range" data-control="9" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
 <label>Pickup strength <input type="range" data-control="3" min="0" max="2" step="0.05" value="0.5"> <output></output> V</label>
 <label>Speaker (off, on) <input type="range" data-control="4" min="0" max="1" step="1" value="1"> <output></output></label>
-<label>Plays <select data-control="10">
+<label>Plays <select class="plays" data-control="10">
 <option value="0">your keys only</option>
 <option value="1">strummed chords</option>
 <option value="2">picked arpeggio</option>
