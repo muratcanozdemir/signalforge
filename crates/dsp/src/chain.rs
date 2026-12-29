@@ -52,7 +52,7 @@ pub const RANGES: [(f64, f64, f64); CONTROLS] = [
     (0.0, 1.0, 0.5),   // drive
     (0.0, 1.0, 0.5),   // pedal tone
     (0.0, 1.0, 0.5),   // pedal level
-    (0.0, 10.0, 1.0),  // amp: none, then the ten
+    (0.0, 11.0, 1.0),  // amp: none, then the eleven
     (0.0, 1.0, 0.4),   // amp volume
     (0.0, 1.0, 0.6),   // treble, or the only tone knob
     (0.0, 1.0, 0.5),   // bass
@@ -93,8 +93,8 @@ pub struct Chain {
     recording: Recording,
     pedal: Pedal,
     over: Oversampler,
-    /// All ten, built at the start: building one takes too long to do while sound is playing.
-    amps: [(Amp, Cabinet); 10],
+    /// All eleven, built at the start: building one takes too long to do while sound is playing.
+    amps: [(Amp, Cabinet); 11],
     /// A measured response of the player's own, used in place of whichever cabinet it is.
     impulse: Impulse,
     chorus: Chorus,

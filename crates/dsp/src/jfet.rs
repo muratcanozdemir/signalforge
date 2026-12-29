@@ -16,6 +16,12 @@ pub const J113: Jfet = Jfet {
     beta: 4.6e-3,
 };
 
+/// The 2SK117 of the JC-120's preamp, its "GR" grade.
+pub const K117: Jfet = Jfet {
+    pinch_off: -0.8,
+    beta: 6e-3,
+};
+
 impl Jfet {
     // ANCHOR: jfet
     /// Drain current for gate and drain voltages measured from the source.

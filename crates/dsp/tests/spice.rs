@@ -14,6 +14,7 @@ use dsp::chime::Chime;
 use dsp::deluxe::{Front, Inverter};
 use dsp::gk::{Gk, Knobs, START};
 use dsp::head::{BASSMAN, Design, Head, JTM45, PLEXI};
+use dsp::jc;
 use dsp::jcm;
 use dsp::overdrive::Clipper;
 use dsp::portaflex;
@@ -1358,4 +1359,105 @@ fn jcm_output_stage_playing_softly() {
 #[ignore = "needs ngspice"]
 fn jcm_output_stage_driven_hard() {
     output_stage(&JCM_OUTPUT, 60.0);
+}
+
+/// The square law of `jfet::Jfet` for a 2SK117, with its gate diode.
+fn k117(name: &str, gate: &str, drain: &str, source: &str) -> String {
+    let (vg, vd) = (
+        format!("V({gate},{source})"),
+        format!("V({drain},{source})"),
+    );
+    format!(
+        "B{name} {drain} {source} I = {vg} <= -0.8 ? 0 : ({vd} < {vg} + 0.8 ? \
+         6e-3 * {vd} * (2 * ({vg} + 0.8) - {vd}) : 6e-3 * ({vg} + 0.8) * ({vg} + 0.8))\n\
+         D{name} {gate} {source} d\n"
+    )
+}
+
+/// The JC-120's four transistors and the tone stack between them, with the bright switch in.
+fn jc_preamp(size: f64) {
+    let (n, hz) = (4000, 440.0);
+    let diode = format!(
+        ".model d D(IS=2.52e-9 N={})\n",
+        1.752 * 0.025_85 / 0.025_865
+    );
+    let netlist = format!(
+        "{}Vrail rail 0 30\nR1 jack after 33k\nC1 after gate 0.033u\nR3 gate bias 1meg\n\
+         R2 rail bias 1meg\nR4 bias 0 22k\n{}R6 rail drain 15k\nR7 source 0 1.5k\n\
+         Cf gate drain 47p\n{}R8 out 0 10k\n{diode}",
+        sine("jack", 0.0, size, hz),
+        k117("1", "gate", "drain", "source"),
+        k117("2", "drain", "rail", "out"),
+    );
+    let name = format!("jc-input-{size}");
+    let theirs = spice(&name, &netlist, &["drain", "out"], n);
+    let mut input = jc::Input::new(RATE);
+    let [drain, out] = ours(n, 0.0, size, hz, |v| {
+        input.circuit.advance(v);
+        [
+            input.circuit.voltage(jc::Input::DRAIN),
+            input.circuit.voltage(jc::Input::OUT),
+        ]
+    });
+    check("jc first drain", &drain[2..], &theirs[0][2..], 0.01);
+    check("jc follower", &out[2..], &theirs[1][2..], 0.01);
+
+    let size = 4.0 * size;
+    let netlist = format!(
+        "{}Ro source from 200\nC2 from in 0.1u\nR12 in 0 1meg\nR10 in slope 18k\n\
+         C3 in ttop 1500p\nRtu ttop tw 25.01k\nRtd tw tfoot 25.01k\nC4 slope tfoot 0.47u\n\
+         Rb tfoot mtop 25.01k\nC5 slope mtop 0.15u\nRm mtop mfoot 2.51k\nR11 mfoot 0 100\n\
+         Rvu tw wiper 50.01k\nRvd wiper 0 50.01k\nRsw tw br 1\nRbr br bfoot 22k\n\
+         C6 bfoot wiper 1500p\n",
+        sine("source", 0.0, size, hz),
+    );
+    let name = format!("jc-tone-{size}");
+    let theirs = spice(&name, &netlist, &["wiper"], n);
+    let mut tone = jc::Tone::new(RATE);
+    tone.set(0.5, 0.5, 0.5, 0.5, true);
+    for _ in 0..(3.0 * RATE) as usize {
+        tone.circuit.advance(0.0);
+    }
+    let [wiper] = ours(n, 0.0, size, hz, |v| {
+        tone.circuit.advance(v);
+        [tone.circuit.voltage(jc::Tone::WIPER)]
+    });
+    check("jc tone stack", &wiper[2..], &theirs[0][2..], 0.01);
+
+    let size = size / 8.0;
+    let netlist = format!(
+        "{}Vrail rail 0 30\nR13 from after 1k\nC1 after gate 0.033u\nR16 gate bias 1meg\n\
+         R14 rail bias 1meg\nR9 bias 0 33k\n{}R17 rail drain1 15k\nR18 source1 0 1.5k\n\
+         C8 gate drain1 47p\nC10 drain1 gate2 0.033u\nR23 gate2 bias2 100k\n\
+         R24a rail bias2 1meg\nR24 bias2 0 27k\n{}R26 rail drain 15k\nR27 source2 0 1.2k\n\
+         C11 gate2 drain 47p\nC12 drain coupled 0.033u\nR29 coupled out 100k\n\
+         R33 out 0 100k\n{diode}",
+        sine("from", 0.0, size, hz),
+        k117("1", "gate", "drain1", "source1"),
+        k117("2", "gate2", "drain", "source2"),
+    );
+    let name = format!("jc-recovery-{size}");
+    let theirs = spice(&name, &netlist, &["drain", "out"], n);
+    let mut recovery = jc::Recovery::new(RATE);
+    let [drain, out] = ours(n, 0.0, size, hz, |v| {
+        recovery.circuit.advance(v);
+        [
+            recovery.circuit.voltage(jc::Recovery::DRAIN),
+            recovery.circuit.voltage(jc::Recovery::OUT),
+        ]
+    });
+    check("jc last drain", &drain[2..], &theirs[0][2..], 0.02);
+    check("jc preamp out", &out[2..], &theirs[1][2..], 0.02);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn jc_preamp_playing_softly() {
+    jc_preamp(0.02);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn jc_preamp_driven_hard() {
+    jc_preamp(1.0);
 }

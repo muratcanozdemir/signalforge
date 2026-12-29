@@ -21,6 +21,7 @@ pub mod gk;
 pub mod guitar;
 pub mod head;
 pub mod instrument;
+pub mod jc;
 pub mod jcm;
 pub mod jfet;
 pub mod ladder;

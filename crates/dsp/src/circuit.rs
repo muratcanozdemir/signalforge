@@ -11,6 +11,8 @@ use crate::tubes::{self, Triode};
 const SIZE: usize = 16;
 /// The most ports a circuit may have. A diode pair takes one and a triode two.
 const PORTS: usize = 4;
+/// The number of little steps a sample is split into when it cannot be solved in one.
+const CREEP: usize = 64;
 /// Node 0 is ground.
 pub const GROUND: usize = 0;
 
@@ -85,6 +87,10 @@ pub struct Circuit {
     count: usize,
     /// The furthest each port's voltage may move in one Newton step.
     limit: [f64; PORTS],
+    /// Ports that draw nothing below zero volts, and so may jump there as far as they like.
+    open_below: [bool; PORTS],
+    /// The last sample's port voltages with nothing drawn, to creep from if a sample is hard.
+    open_before: [f64; PORTS],
     /// The voltage each node gives up for an amp through each port.
     spread: [[f64; PORTS]; SIZE],
     across: [f64; PORTS],
@@ -158,6 +164,8 @@ impl Circuit {
             ports: [(GROUND, GROUND); PORTS],
             count: 0,
             limit: [0.0; PORTS],
+            open_below: [false; PORTS],
+            open_before: [0.0; PORTS],
             spread: [[0.0; PORTS]; SIZE],
             across: [0.0; PORTS],
             before: [0.0; PORTS],
@@ -228,6 +236,8 @@ impl Circuit {
     /// An n-channel junction FET.
     pub fn jfet(&mut self, fet: Jfet, gate: usize, drain: usize, source: usize) {
         self.devices.push(Device::Jfet(fet));
+        // Below zero the gate's diode is shut, and an overdriven gate swings volts that way.
+        self.open_below[self.count] = true;
         self.port(gate, source, 0.1, -0.5);
         self.port(drain, source, 2.0, 5.0);
     }
@@ -451,27 +461,18 @@ impl Circuit {
         x
     }
 
-    /// Takes off `x` what the `P` ports' currents do to it. The size is fixed when compiling,
-    /// which makes the small loops here far quicker.
-    fn newton<const P: usize>(&mut self, x: &mut [f64; SIZE], tries: usize) {
-        // ANCHOR: newton
-        // The parts draw currents that pull their own voltages down:
-        //     v = open − K · i(v)
-        // where `open` is the voltage with nothing drawn and K how much each amp takes off.
-        // Newton's method follows the tangent of i(v) to the answer.
-        let open: [f64; P] = std::array::from_fn(|p| {
-            let (a, b) = self.ports[p];
-            at(x, a) - at(x, b)
-        });
-        // Sound changes smoothly: start where the last two samples point.
-        let mut v: [f64; P] = std::array::from_fn(|p| {
-            let step = self.across[p] - self.before[p];
-            self.across[p] + step.clamp(-self.limit[p], self.limit[p])
-        });
+    /// Newton's steps from `v` towards the voltages that agree with `open`. Gives the currents
+    /// there, and whether it got there.
+    fn iterate<const P: usize>(
+        &self,
+        open: &[f64; P],
+        v: &mut [f64; P],
+        tries: usize,
+    ) -> ([f64; P], bool) {
         let mut amps = [0.0; P];
         for _ in 0..tries {
             let slope;
-            (amps, slope) = self.devices(&v);
+            (amps, slope) = self.devices(v);
             let mut matrix = [[0.0; P]; P];
             let mut error = [0.0; P];
             for p in 0..P {
@@ -489,6 +490,15 @@ impl Circuit {
             let mut taken = [0.0; P];
             for p in 0..P {
                 taken[p] = change[p].clamp(-self.limit[p], self.limit[p]);
+                // Where nothing is drawn there is no curve to overshoot: go straight there, but
+                // stop at zero on the way up.
+                if self.open_below[p] && v[p] < 0.0 {
+                    let to = v[p] - change[p];
+                    taken[p] = v[p] - to.min(0.0);
+                    if to > 0.0 && v[p] > -self.limit[p] {
+                        taken[p] = change[p].clamp(-self.limit[p], self.limit[p]);
+                    }
+                }
                 v[p] -= taken[p];
                 done &= change[p].abs() < 2e-3 * self.limit[p];
             }
@@ -499,9 +509,43 @@ impl Circuit {
                 }
             }
             if done {
-                break;
+                return (amps, true);
             }
         }
+        (amps, false)
+    }
+
+    /// Takes off `x` what the `P` ports' currents do to it. The size is fixed when compiling,
+    /// which makes the small loops here far quicker.
+    fn newton<const P: usize>(&mut self, x: &mut [f64; SIZE], tries: usize) {
+        // ANCHOR: newton
+        // The parts draw currents that pull their own voltages down:
+        //     v = open − K · i(v)
+        // where `open` is the voltage with nothing drawn and K how much each amp takes off.
+        // Newton's method follows the tangent of i(v) to the answer.
+        let open: [f64; P] = std::array::from_fn(|p| {
+            let (a, b) = self.ports[p];
+            at(x, a) - at(x, b)
+        });
+        // Sound changes smoothly: start where the last two samples point.
+        let mut v: [f64; P] = std::array::from_fn(|p| {
+            let step = self.across[p] - self.before[p];
+            self.across[p] + step.clamp(-self.limit[p], self.limit[p])
+        });
+        let (mut amps, converged) = self.iterate(&open, &mut v, tries);
+        if !converged {
+            // A jump too far for the tangents to follow. Start again from the last answer and
+            // move there a little at a time, each step solved from the one before.
+            v = std::array::from_fn(|p| self.across[p]);
+            for step in 1..=CREEP {
+                let share = step as f64 / CREEP as f64;
+                let part = std::array::from_fn(|p| {
+                    self.open_before[p] + share * (open[p] - self.open_before[p])
+                });
+                (amps, _) = self.iterate(&part, &mut v, tries);
+            }
+        }
+        self.open_before[..P].copy_from_slice(&open);
         self.before = self.across;
         self.across[..P].copy_from_slice(&v);
         for (value, spread) in x.iter_mut().zip(&self.spread).take(self.rows) {
