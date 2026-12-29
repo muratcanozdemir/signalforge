@@ -169,6 +169,10 @@ without any speaker impedance added, because the amp here already has it.
 {{#include ../crates/dsp/src/cabinet.rs:convolve}}
 ```
 
+Why one click is enough to know everything a cabinet does is the subject of Waveguide's chapter on
+[linear time-invariant systems](https://muratcanozdemir.github.io/waveguide/04-lti-systems.html).
+It holds for the speaker only as long as it does not distort.
+
 ## What is simpler than the real thing
 
 Read this before trusting your ears over a real one.
