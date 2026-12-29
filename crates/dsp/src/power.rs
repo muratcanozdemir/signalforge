@@ -63,6 +63,23 @@ pub const DELUXE: Stage = Stage {
     direct: false,
 };
 
+/// An AB763 Deluxe Reverb: the same pair of 6V6 tubes as the 5E3, now with fixed bias, a stiffer
+/// rectifier, a choke and twice the reservoir.
+pub const DELUXE_REVERB_POWER: Stage = Stage {
+    bias: -35.0,
+    cathode: None,
+    load: 1_650.0,
+    unloaded: 430.0,
+    rectifier: 200.0,
+    reservoir: 32e-6,
+    dropper: 600.0,
+    preamp: 0.01,
+    full: 360.0,
+    transformer_hz: 40.0,
+    speaker_hz: 95.0,
+    ..DELUXE
+};
+
 /// A 5F6-A: 6L6-type tubes with fixed bias, a stiffer rectifier and much more reservoir.
 pub const BASSMAN_POWER: Stage = Stage {
     tube: P6L6,

@@ -49,6 +49,7 @@ and something is done to what comes out. Here the pieces of the earlier pages st
 <option value="6">studio bass</option>
 <option value="7">big bass head</option>
 <option value="8">solid-state bass</option>
+<option value="9">blackface</option>
 </select></label>
 <label>Volume <input type="range" data-control="7" min="0" max="1" step="0.05" value="0.4"> <output></output></label>
 <label>Treble <input type="range" data-control="8" min="0" max="1" step="0.05" value="0.6"> <output></output></label>
@@ -82,7 +83,7 @@ and something is done to what comes out. Here the pieces of the earlier pages st
 </div>
 
 Knobs an amp does not have do nothing: the small tweed has only volume and one tone control, here
-called treble; the valve bass amps have no presence, and the studio one no middle; on the solid-state head middle and presence are its two middle bands; and the chime has no middle. On the chime the last knob is "cut", which takes treble
+called treble; the valve bass amps have no presence, and the studio one no middle; on the solid-state head middle and presence are its two middle bands; the chime has no middle, and the blackface has neither middle nor presence. On the chime the last knob is "cut", which takes treble
 away.
 
 ## Four places to start

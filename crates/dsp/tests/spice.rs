@@ -9,6 +9,7 @@ use std::fmt::Write;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use dsp::blackface;
 use dsp::chime::Chime;
 use dsp::deluxe::{Front, Inverter};
 use dsp::gk::{Gk, Knobs, START};
@@ -16,13 +17,13 @@ use dsp::head::{BASSMAN, Design, Head, JTM45, PLEXI};
 use dsp::overdrive::Clipper;
 use dsp::portaflex;
 use dsp::power::{
-    BASSMAN_POWER, DELUXE, JTM45_POWER, PLEXI_POWER, PORTAFLEX_POWER, PushPull, SVT_POWER, Stage,
-    VOX_POWER,
+    BASSMAN_POWER, DELUXE, DELUXE_REVERB_POWER, JTM45_POWER, PLEXI_POWER, PORTAFLEX_POWER,
+    PushPull, SVT_POWER, Stage, VOX_POWER,
 };
 use dsp::svt;
 use dsp::tubes::{
-    P6L6, P6V6, Pentode, T6SL7, T12AU7, T12AX7, T12AY7, T12BH7, THREE_6550, TWO_EL34, TWO_EL84,
-    Triode,
+    P6L6, P6V6, Pentode, T6SL7, T12AT7, T12AT7_PAIR, T12AU7, T12AX7, T12AY7, T12BH7, THREE_6550,
+    TWO_EL34, TWO_EL84, Triode,
 };
 
 const RATE: f64 = 192_000.0;
@@ -83,6 +84,9 @@ fn spice(name: &str, netlist: &str, nodes: &[&str], samples: usize) -> Vec<Vec<f
     // tightest setting, and so is the 6SL7's very sharp formula (Kp 1725) in a long preamp.
     let tolerance = if netlist.contains("Lcoil") || netlist.contains("/ 1735.2") {
         "reltol=1e-4 itl4=200"
+    } else if netlist.contains("Rret") {
+        // Two triodes around 3.3 MΩ: at 1e-6 the step size shrinks to nothing.
+        "reltol=1e-5"
     } else {
         "reltol=1e-6"
     };
@@ -1096,4 +1100,156 @@ fn gk_preamp_playing_softly() {
 #[ignore = "needs ngspice"]
 fn gk_preamp_driven_hard() {
     gk(0.05);
+}
+
+/// The blackface's first tube, tone stack and volume, then the tubes either side of the reverb's
+/// return, with the knobs halfway and nothing coming back from the springs.
+#[test]
+#[ignore = "needs ngspice"]
+fn blackface_preamp() {
+    let (n, hz) = (4000, 440.0);
+    for size in [0.05, 1.0] {
+        let netlist = format!(
+            "{}Vrail rail 0 280\nRin jack grid 34k\n{}R1 rail plate 100k\nRk cathode 0 1500\n\
+             Ck cathode 0 25u\nC1 plate ttop 250p\nR2 plate slope 100k\nRtu ttop top 125.1k\n\
+             Rtd top tfoot 125.1k\nC2 slope tfoot 0.1u\nRb tfoot middle 62.6k\n\
+             C3 slope middle 0.047u\nRm middle 0 6.8k\nRvu top wiper 750.1k\n\
+             Rvd wiper 0 250.1k\nC4 top wiper 47p\n",
+            sine("jack", 0.0, size, hz),
+            triode("1", T12AX7, "grid", "plate", "cathode"),
+        );
+        let name = format!("blackface-front-{size}");
+        let theirs = spice(&name, &netlist, &["plate", "wiper"], n);
+        let mut front = blackface::Front::new(RATE);
+        front.set(0.5, 0.5, 0.5);
+        for _ in 0..(3.0 * RATE) as usize {
+            front.circuit.advance(0.0);
+        }
+        let [plate, wiper] = ours(n, 0.0, size, hz, |v| {
+            front.circuit.advance(v);
+            [
+                front.circuit.voltage(4),
+                front.circuit.voltage(blackface::Front::WIPER),
+            ]
+        });
+        check("blackface first plate", &plate, &theirs[0], 0.01);
+        check("blackface volume wiper", &wiper, &theirs[1], 0.01);
+    }
+    for size in [0.3, 5.0] {
+        let netlist = format!(
+            "{}Vrail rail 0 280\nRs from grid 200.1k\n{}R1 rail plate 100k\n\
+             Rk cathode 0 1640\nCk cathode 0 12.5u\nCc plate split 0.02u\n\
+             C5 split send 500p\nRs1 send 0 1meg\nRd split grid2 3.3meg\nCd split grid2 10p\n\
+             Rret 0 grid2 470k\nRgl grid2 0 220k\n{}R2 rail plate2 100k\n\
+             Rk2 cathode2 0 1640\nCk2 cathode2 0 12.5u\nCo plate2 join 0.1u\n\
+             Rtr join 0 1g\nRmix join out 220k\nRoth out 0 260k\n",
+            sine("from", 0.0, size, hz),
+            triode("1", T12AX7, "grid", "plate", "cathode"),
+            triode("2", T12AX7, "grid2", "plate2", "cathode2"),
+        );
+        let name = format!("blackface-mixer-{size}");
+        let theirs = spice(&name, &netlist, &["send", "out"], n);
+        let mut mixer = blackface::Mixer::new(RATE);
+        mixer.set_volume(0.5);
+        let [send, out] = ours(n, 0.0, size, hz, |v| {
+            mixer.advance(v, 0.0);
+            [
+                mixer.circuit.voltage(blackface::Mixer::SEND),
+                mixer.circuit.voltage(blackface::Mixer::OUT),
+            ]
+        });
+        check("blackface reverb send", &send, &theirs[0], 0.01);
+        // Driven hard, ngspice's very first steps differ: it has no earlier step to go on. From
+        // the third sample the two agree.
+        check("blackface mixer out", &out[2..], &theirs[1][2..], 0.01);
+    }
+}
+
+/// The two tubes around the springs, and the phase inverter with the loop open.
+#[test]
+#[ignore = "needs ngspice"]
+fn blackface_reverb_tubes_and_inverter() {
+    let (n, hz) = (4000, 440.0);
+    let size = 5.0;
+    let netlist = format!(
+        "{}Vrail rail 0 515\n{}R1 rail plate 25k\nRk cathode 0 2200\nCk cathode 0 25u\n",
+        sine("from", 0.0, size, hz),
+        triode("1", T12AT7_PAIR, "from", "plate", "cathode"),
+    );
+    let theirs = spice("blackface-driver", &netlist, &["plate"], n);
+    let mut driver = blackface::Driver::new(RATE);
+    let [plate] = ours(n, 0.0, size, hz, |v| {
+        driver.circuit.advance(v);
+        [driver.circuit.voltage(blackface::Driver::PLATE)]
+    });
+    check("blackface reverb driver", &plate, &theirs[0], 0.01);
+
+    let size = 0.3;
+    let netlist = format!(
+        "{}Vrail rail 0 280\n{}R1 rail plate 100k\nRk cathode 0 1640\nCk cathode 0 12.5u\n\
+         Cc plate top 0.003u\nRu top wiper 50.01k\nRd wiper 0 50.01k\nRl wiper 0 620k\n",
+        sine("grid", 0.0, size, hz),
+        triode("1", T12AX7, "grid", "plate", "cathode"),
+    );
+    let theirs = spice("blackface-recovery", &netlist, &["wiper"], n);
+    let mut recovery = blackface::Recovery::new(RATE);
+    recovery.set(0.5);
+    let [wiper] = ours(n, 0.0, size, hz, |v| {
+        recovery.circuit.advance(v);
+        [recovery.circuit.voltage(blackface::Recovery::WIPER)]
+    });
+    check("blackface recovery", &wiper, &theirs[0], 0.01);
+
+    for size in [1.0, 20.0] {
+        let netlist = format!(
+            "{}Vrail rail 0 325\nRs signal in 125k\nC1 in ga 0.001u\nRa ga join 1meg\n\
+             Rb gb join 1meg\nC2 gb tail 0.1u\n{}{}R1 rail pa 82k\nR2 rail pb 100k\n\
+             Rk cathodes join 470\nRt join tail 22k\nRf 0 tail 820\nRg tail 0 47\n",
+            sine("signal", 0.0, size, hz),
+            triode("1", T12AT7, "ga", "pa", "cathodes"),
+            triode("2", T12AT7, "gb", "pb", "cathodes"),
+        );
+        let name = format!("blackface-inverter-{size}");
+        let theirs = spice(&name, &netlist, &["pa", "pb"], n);
+        let mut inverter = blackface::Inverter::new(RATE);
+        let [a, b] = ours(n, 0.0, size, hz, |v| {
+            inverter.circuit.advance(v);
+            let (a, b) = inverter.plates();
+            [a, b]
+        });
+        check("blackface inverter a", &a, &theirs[0], 0.01);
+        check("blackface inverter b", &b, &theirs[1], 0.01);
+    }
+}
+
+const BLACKFACE_OUTPUT: Output = Output {
+    name: "blackface",
+    stage: DELUXE_REVERB_POWER,
+    tube: P6V6,
+    coupling: "0.1u",
+    leak: "220k",
+    bias: -35.0,
+    cathode: None,
+    load: 1_650.0,
+    unloaded: 430.0,
+    rectifier: 200.0,
+    reservoir: "32u",
+    dropper: 600.0,
+    preamp: 0.01,
+    tap: 1.0,
+    transformer_hz: 40.0,
+    speaker_hz: 95.0,
+    full: 360.0,
+};
+
+#[test]
+#[ignore = "needs ngspice"]
+fn blackface_output_stage_playing_softly() {
+    output_stage(&BLACKFACE_OUTPUT, 5.0);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn blackface_output_stage_driven_hard() {
+    output_stage(&BLACKFACE_OUTPUT, 50.0);
 }
