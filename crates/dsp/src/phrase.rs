@@ -143,6 +143,74 @@ pub const PHRASES: [Phrase; 3] = [
 ];
 // ANCHOR_END: phrases
 
+/// The same for the bass guitar: roots and fifths, a walking line and a riff.
+pub const BASS_PHRASES: [Phrase; 3] = [
+    Phrase {
+        eighth: 0.3,
+        spread: 0.0,
+        length: 32.0,
+        strokes: &[
+            down(0.0, &[28], 0.9),
+            down(3.0, &[28], 0.5),
+            down(4.0, &[35], 0.7),
+            down(6.0, &[40], 0.6),
+            down(8.0, &[36], 0.9),
+            down(11.0, &[36], 0.5),
+            down(12.0, &[43], 0.7),
+            down(14.0, &[36], 0.6),
+            down(16.0, &[31], 0.9),
+            down(19.0, &[31], 0.5),
+            down(20.0, &[38], 0.7),
+            down(22.0, &[43], 0.6),
+            down(24.0, &[38], 0.9),
+            down(27.0, &[38], 0.5),
+            down(28.0, &[33], 0.7),
+            down(30.0, &[35], 0.8),
+        ],
+    },
+    Phrase {
+        eighth: 0.27,
+        spread: 0.0,
+        length: 32.0,
+        strokes: &[
+            down(0.0, &[33], 0.85),
+            down(2.0, &[36], 0.7),
+            down(4.0, &[40], 0.75),
+            down(6.0, &[37], 0.65),
+            down(8.0, &[38], 0.85),
+            down(10.0, &[42], 0.7),
+            down(12.0, &[45], 0.75),
+            down(14.0, &[44], 0.65),
+            down(16.0, &[43], 0.85),
+            down(18.0, &[40], 0.7),
+            down(20.0, &[38], 0.75),
+            down(22.0, &[35], 0.65),
+            down(24.0, &[33], 0.85),
+            down(26.0, &[31], 0.7),
+            down(28.0, &[28], 0.8),
+            down(30.0, &[32], 0.7),
+        ],
+    },
+    Phrase {
+        eighth: 0.25,
+        spread: 0.0,
+        length: 16.0,
+        strokes: &[
+            down(0.0, &[28], 1.0),
+            down(1.5, &[40], 0.6),
+            down(3.0, &[38], 0.7),
+            down(4.0, &[35], 0.8),
+            down(6.0, &[31], 0.7),
+            down(7.0, &[33], 0.8),
+            down(8.0, &[28], 1.0),
+            down(11.0, &[40], 0.6),
+            down(12.0, &[43], 0.75),
+            down(13.0, &[40], 0.6),
+            down(14.0, &[35], 0.8),
+        ],
+    },
+];
+
 /// Where a player is in a phrase.
 #[derive(Clone, Copy, Default)]
 pub struct Player {

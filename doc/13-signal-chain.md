@@ -19,14 +19,15 @@ and something is done to what comes out. Here the pieces of the earlier pages st
 <option value="3">synth bass</option>
 <option value="4">pad</option>
 <option value="5">your recording</option>
+<option value="6">bass guitar</option>
 </select></label>
 <label>Recording <input type="file" class="recording" data-source="5" accept="audio/*"></label>
 <label>Strength <input type="range" data-control="1" min="0" max="2" step="0.05" value="0.5"> <output></output> V</label>
-<label>Guitar plays <select class="plays" data-control="23">
+<label>Guitar or bass plays <select class="plays" data-control="23">
 <option value="0">your keys only</option>
 <option value="1">strummed chords</option>
 <option value="2">picked arpeggio</option>
-<option value="3">lead line</option>
+<option value="3">lead line or riff</option>
 </select></label>
 </fieldset>
 <fieldset>
@@ -45,6 +46,7 @@ and something is done to what comes out. Here the pieces of the earlier pages st
 <option value="3">JTM45</option>
 <option value="4">Plexi</option>
 <option value="5">chime</option>
+<option value="6">studio bass</option>
 </select></label>
 <label>Volume <input type="range" data-control="7" min="0" max="1" step="0.05" value="0.4"> <output></output></label>
 <label>Treble <input type="range" data-control="8" min="0" max="1" step="0.05" value="0.6"> <output></output></label>
@@ -78,7 +80,7 @@ and something is done to what comes out. Here the pieces of the earlier pages st
 </div>
 
 Knobs an amp does not have do nothing: the small tweed has only volume and one tone control, here
-called treble, and the chime has no middle. On the chime the last knob is "cut", which takes treble
+called treble; the studio bass amp has no middle or presence; and the chime has no middle. On the chime the last knob is "cut", which takes treble
 away.
 
 ## Four places to start

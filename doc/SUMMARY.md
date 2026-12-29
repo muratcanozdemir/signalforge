@@ -24,3 +24,7 @@
 
 - [13. Signal chain](13-signal-chain.md)
 - [14. Match the sound](14-match-the-sound.md)
+
+# Bass
+
+- [15. Studio bass combo](15-bass-combo.md)

@@ -28,6 +28,7 @@ pub mod overdrive;
 pub mod pad;
 pub mod phrase;
 pub mod piano;
+pub mod portaflex;
 pub mod power;
 pub mod resample;
 pub mod rig;

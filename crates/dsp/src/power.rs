@@ -114,6 +114,25 @@ pub const VOX_POWER: Stage = Stage {
     speaker_hz: 105.0,
 };
 
+/// A B-15NC: 6L6GC tubes biased by a shared cathode resistor, a low-loss valve rectifier and a
+/// transformer made to pass low notes.
+pub const PORTAFLEX_POWER: Stage = Stage {
+    tube: P6L6,
+    coupling: 0.022e-6,
+    leak: 270_000.0,
+    bias: 0.0,
+    cathode: Some((250.0, 50e-6)),
+    load: 2_250.0,
+    unloaded: 465.0,
+    rectifier: 150.0,
+    reservoir: 40e-6,
+    dropper: 1_750.0,
+    preamp: 0.008,
+    full: 370.0,
+    transformer_hz: 22.0,
+    speaker_hz: 60.0,
+};
+
 /// One output tube with the capacitor that brings it its signal.
 #[derive(Clone, Copy)]
 struct Side {

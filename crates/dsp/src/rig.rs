@@ -2,7 +2,9 @@
 
 use std::f64::consts::TAU;
 
-use crate::cabinet::{Cabinet, FOUR_TENS, FOUR_TWELVES, Impulse, ONE_TWELVE, TWO_TWELVES, Voice};
+use crate::cabinet::{
+    Cabinet, FOUR_TENS, FOUR_TWELVES, Impulse, ONE_FIFTEEN, ONE_TWELVE, TWO_TWELVES, Voice,
+};
 use crate::chime::Chime;
 use crate::deluxe::Deluxe;
 use crate::guitar::Guitar;
@@ -10,6 +12,7 @@ use crate::head::{BASSMAN, Design, Head, JTM45, PLEXI};
 use crate::instrument::{Controls, Instrument};
 use crate::organ::Organ;
 use crate::piano::Piano;
+use crate::portaflex::Portaflex;
 use crate::resample::Oversampler;
 
 const VOLUME: usize = 0;
@@ -30,6 +33,7 @@ pub const PIANO: usize = 1;
 pub const ORGAN: usize = 2;
 pub const RECORDING: usize = 3;
 pub const TONE_SOURCE: usize = 4;
+pub const BASS_GUITAR: usize = 5;
 
 /// How much faster than the sound the amp runs. Less than the pedal: a whole amp costs more.
 pub(crate) const TIMES: usize = 2;
@@ -41,11 +45,12 @@ pub enum Amp {
     Deluxe(Box<Deluxe>),
     Head(Box<Head>),
     Chime(Box<Chime>),
+    Portaflex(Box<Portaflex>),
 }
 
 impl Amp {
     /// Every amp with its speaker, running at `TIMES` the sound's rate, in the order of the pages.
-    pub(crate) fn all(sample_rate: f64) -> [(Amp, Cabinet); 5] {
+    pub(crate) fn all(sample_rate: f64) -> [(Amp, Cabinet); 6] {
         let fast = sample_rate * TIMES as f64;
         let head = |design| Amp::Head(Box::new(Head::new(design, fast)));
         [
@@ -54,6 +59,7 @@ impl Amp {
             (head(JTM45), FOUR_TWELVES),
             (head(PLEXI), FOUR_TWELVES),
             (Amp::Chime(Box::new(Chime::new(fast))), TWO_TWELVES),
+            (Amp::Portaflex(Box::new(Portaflex::new(fast))), ONE_FIFTEEN),
         ]
         .map(|(amp, voice)| (amp, Cabinet::new(voice, sample_rate)))
     }
@@ -65,6 +71,7 @@ impl Amp {
             Amp::Head(amp) => amp.set(volume, treble, bass, middle, presence),
             // The knob that is presence elsewhere is "cut" here.
             Amp::Chime(amp) => amp.set(volume, treble, bass, presence),
+            Amp::Portaflex(amp) => amp.set(volume, treble, bass),
         }
     }
 
@@ -73,6 +80,7 @@ impl Amp {
             Amp::Deluxe(amp) => amp.advance(volts),
             Amp::Head(amp) => amp.advance(volts),
             Amp::Chime(amp) => amp.advance(volts),
+            Amp::Portaflex(amp) => amp.advance(volts),
         }
     }
 }
@@ -111,6 +119,7 @@ pub struct Rig {
     sample_rate: f64,
     controls: Controls<11>,
     guitar: Guitar,
+    bass_guitar: Guitar,
     piano: Piano,
     organ: Organ,
     recording: Recording,
@@ -137,6 +146,14 @@ impl Rig {
         Rig::head(sample_rate, BASSMAN, FOUR_TENS)
     }
 
+    /// The bass amp, with a bass guitar plugged in.
+    pub fn portaflex(sample_rate: f64) -> Self {
+        let amp = Amp::Portaflex(Box::new(Portaflex::new(sample_rate * TIMES as f64)));
+        let mut rig = Rig::new(sample_rate, amp, ONE_FIFTEEN);
+        rig.controls.set(SOURCE, BASS_GUITAR as f64);
+        rig
+    }
+
     pub fn chime(sample_rate: f64) -> Self {
         let amp = Amp::Chime(Box::new(Chime::new(sample_rate * TIMES as f64)));
         Rig::new(sample_rate, amp, TWO_TWELVES)
@@ -156,7 +173,7 @@ impl Rig {
             controls: Controls::new([
                 (0.0, 1.0, 0.4),                // amp volume
                 (0.0, 1.0, 0.6),                // amp tone
-                (0.0, TONE_SOURCE as f64, 0.0), // source
+                (0.0, BASS_GUITAR as f64, 0.0), // source
                 (0.0, 2.0, 0.5),                // level into the jack, volts at full scale
                 (0.0, 1.0, 1.0),                // cabinet in
                 (0.0, 1.0, 0.5),                // room level
@@ -167,6 +184,7 @@ impl Rig {
                 (0.0, 3.0, 0.0),                // phrase
             ]),
             guitar: Guitar::new(sample_rate),
+            bass_guitar: Guitar::bass(sample_rate),
             piano: Piano::new(sample_rate),
             organ: Organ::new(sample_rate),
             recording: Recording::default(),
@@ -194,6 +212,7 @@ impl Rig {
             GUITAR => Some(&mut self.guitar),
             PIANO => Some(&mut self.piano),
             ORGAN => Some(&mut self.organ),
+            BASS_GUITAR => Some(&mut self.bass_guitar),
             _ => None,
         }
     }
@@ -220,6 +239,7 @@ impl Instrument for Rig {
     fn note_off(&mut self, note: u8) {
         // Whichever was playing when the key went down.
         self.guitar.note_off(note);
+        self.bass_guitar.note_off(note);
         self.piano.note_off(note);
         self.organ.note_off(note);
     }
@@ -228,6 +248,7 @@ impl Instrument for Rig {
         self.controls.set(control, value);
         if control == PHRASE {
             self.guitar.set(crate::guitar::PHRASE, value);
+            self.bass_guitar.set(crate::guitar::PHRASE, value);
         }
         // Only knobs that are inside the amp: each turn costs some arithmetic.
         if matches!(control, VOLUME | TONE | BASS | MIDDLE | PRESENCE) {

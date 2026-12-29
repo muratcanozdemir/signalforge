@@ -112,6 +112,26 @@ pub const TWO_TWELVES: Voice = Voice {
     reflections: [(0.38, 0.2), (2.1, -0.25)],
     gain: 0.45,
 };
+/// A closed box with one 15-inch bass speaker: deep, and with little top.
+pub const ONE_FIFTEEN: Voice = Voice {
+    low_cut: 55.0,
+    low_q: 1.2,
+    bands: [
+        (80.0, 1.6, 4.0),
+        (250.0, 1.0, -2.0),
+        (500.0, 2.0, -2.0),
+        (900.0, 3.0, 1.5),
+        (1_300.0, 4.0, -2.0),
+        (1_800.0, 3.0, 3.0),
+        (2_300.0, 4.0, -3.0),
+        (2_700.0, 4.0, 3.0),
+        (3_200.0, 6.0, -4.0),
+        (3_600.0, 6.0, 2.0),
+    ],
+    top: 3_800.0,
+    reflections: [(0.8, 0.18), (1.5, 0.1)],
+    gain: 0.6,
+};
 // ANCHOR_END: voices
 
 /// A second-order filter, as its difference equation.

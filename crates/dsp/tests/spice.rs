@@ -13,8 +13,11 @@ use dsp::chime::Chime;
 use dsp::deluxe::{Front, Inverter};
 use dsp::head::{BASSMAN, Design, Head, JTM45, PLEXI};
 use dsp::overdrive::Clipper;
-use dsp::power::{BASSMAN_POWER, DELUXE, JTM45_POWER, PLEXI_POWER, PushPull, Stage, VOX_POWER};
-use dsp::tubes::{P6L6, P6V6, Pentode, T12AX7, T12AY7, TWO_EL34, TWO_EL84, Triode};
+use dsp::portaflex;
+use dsp::power::{
+    BASSMAN_POWER, DELUXE, JTM45_POWER, PLEXI_POWER, PORTAFLEX_POWER, PushPull, Stage, VOX_POWER,
+};
+use dsp::tubes::{P6L6, P6V6, Pentode, T6SL7, T12AX7, T12AY7, TWO_EL34, TWO_EL84, Triode};
 
 const RATE: f64 = 192_000.0;
 
@@ -25,7 +28,7 @@ fn sine(node: &str, offset: f64, size: f64, hz: f64) -> String {
 
 /// ln(1 + eˣ), safe for large x.
 fn softplus(x: &str) -> String {
-    format!("(({x}) > 30 ? ({x}) : ln(1 + exp({x})))")
+    format!("(({x}) > 30 ? ({x}) : ln(1 + exp(min(({x}), 30))))")
 }
 
 /// The current into a grid, as in `tubes::grid`.
@@ -71,8 +74,8 @@ fn spice(name: &str, netlist: &str, nodes: &[&str], samples: usize) -> Vec<Vec<f
         all
     });
     // The speaker's coil with plates hitting zero is more than ngspice can step through at the
-    // tightest setting.
-    let tolerance = if netlist.contains("Lcoil") {
+    // tightest setting, and so is the 6SL7's very sharp formula (Kp 1725) in a long preamp.
+    let tolerance = if netlist.contains("Lcoil") || netlist.contains("/ 1735.2") {
         "reltol=1e-4 itl4=200"
     } else {
         "reltol=1e-6"
@@ -492,6 +495,7 @@ struct Output {
     stage: Stage,
     tube: Pentode,
     coupling: &'static str,
+    leak: &'static str,
     /// Where the grid leak resistors return to.
     bias: f64,
     /// The shared cathode resistor and capacitor, if the cathodes are not grounded.
@@ -534,6 +538,7 @@ const DELUXE_OUTPUT: Output = Output {
     stage: DELUXE,
     tube: P6V6,
     coupling: "0.1u",
+    leak: "220k",
     bias: 0.0,
     cathode: Some(("250", "25u")),
     load: 2_000.0,
@@ -552,6 +557,7 @@ const BASSMAN_OUTPUT: Output = Output {
     stage: BASSMAN_POWER,
     tube: P6L6,
     coupling: "0.1u",
+    leak: "220k",
     bias: -48.0,
     cathode: None,
     load: 1_050.0,
@@ -579,6 +585,7 @@ const PLEXI_OUTPUT: Output = Output {
     stage: PLEXI_POWER,
     tube: TWO_EL34,
     coupling: "0.022u",
+    leak: "220k",
     bias: -40.0,
     cathode: None,
     load: 425.0,
@@ -597,6 +604,7 @@ const CHIME_OUTPUT: Output = Output {
     stage: VOX_POWER,
     tube: TWO_EL84,
     coupling: "0.1u",
+    leak: "220k",
     bias: 0.0,
     cathode: Some(("50", "250u")),
     load: 1_000.0,
@@ -647,7 +655,7 @@ fn output_stage(of: &Output, size: f64) {
         });
     let netlist = format!(
         "Va a 0 SIN({a} {size} {hz})\nVb b 0 SIN({b} {} {hz})\nVbias bias 0 {}\nC1 a g1 {}\n\
-         R1 g1 bias 220k\nC2 b g2 {}\nR2 g2 bias 220k\n{}{}\
+         R1 g1 bias {}\nC2 b g2 {}\nR2 g2 bias {}\n{}{}\
          Bu 0 u I = V(i1) - V(i2)\n{}\
          Bcharge 0 supply I = V(supply) < {} ? ({} - V(supply)) / {} : 0\n\
          Bdrawn supply 0 I = V(i1) + V(i2)\nRdrop supply screen {}\n\
@@ -655,7 +663,9 @@ fn output_stage(of: &Output, size: f64) {
         -size,
         of.bias,
         of.coupling,
+        of.leak,
         of.coupling,
+        of.leak,
         tube("1", "g1", '-'),
         tube("2", "g2", '+'),
         load(of),
@@ -778,4 +788,93 @@ fn chime_output_stage_playing_softly() {
 #[ignore = "needs ngspice"]
 fn chime_output_stage_driven_hard() {
     output_stage(&CHIME_OUTPUT, 30.0);
+}
+
+/// The B-15's circuits, with the controls as `Portaflex::new` leaves them: volume 0.4, tone
+/// controls halfway and the feedback loop's source held still.
+#[test]
+#[ignore = "needs ngspice"]
+fn portaflex_preamp_and_inverter() {
+    let n = 4000;
+    let hz = 440.0;
+    let size = 0.5;
+    // Halfway on an audio-taper pot leaves a quarter of it below the wiper.
+    let netlist = format!(
+        "{}Vrail rail 0 365\nRin jack grid 120k\nRg grid 0 5.6meg\n{}R1 rail plate 470k\n\
+         Rk cathode 0 2200\nCc plate stack 0.022u\nRs stack btop 220k\nC2 btop bwiper 0.001u\n\
+         C3 bwiper bfoot 0.01u\nRbu btop bwiper 750.1k\nRbd bwiper bfoot 250.1k\n\
+         R8 bfoot 0 22k\nR9 bwiper 0 270k\nR10 bwiper twiper 120k\nC4 stack ttop 470p\n\
+         Rtu ttop twiper 750.1k\nRtd twiper tfoot 250.1k\nC5 tfoot 0 0.0047u\n{}\
+         R11 rail plate2 470k\nR12 cathode2 0 5600\n",
+        sine("jack", 0.0, size, hz),
+        triode("1", T6SL7, "grid", "plate", "cathode"),
+        triode("2", T6SL7, "twiper", "plate2", "cathode2"),
+    );
+    let theirs = spice("b15-front", &netlist, &["twiper", "plate2"], n);
+    let mut front = portaflex::Front::new(RATE);
+    front.set(0.5, 0.5);
+    // The tone controls were turned after settling: give the capacitors time to follow.
+    for _ in 0..(3.0 * RATE) as usize {
+        front.advance(0.0);
+    }
+    let [wiper, plate] = ours(n, 0.0, size, hz, |v| {
+        front.advance(v);
+        [
+            front.circuit.voltage(10),
+            front.circuit.voltage(portaflex::PLATE2),
+        ]
+    });
+    check("b15 tone controls", &wiper, &theirs[0], 0.005);
+    check("b15 second plate", &plate, &theirs[1], 0.005);
+
+    let size = 0.6;
+    let netlist = format!(
+        "{}Vrail rail 0 363\nVspeaker speaker 0 0\n{}{}Ra rail pa 47k\nRb rail pb 47k\n\
+         Rbus from ga 150k\nR29 pa between 470k\nR30 between pb 510k\nC15 between gb 0.022u\nR27 gb 0 470k\n\
+         R24 ka kb 220\nR28 kb 0 1000\nC16 kb 0 25u\nRfb speaker ka 10k\n\
+         C17 pa oa 0.022u\nR32 oa 0 270k\nC18 pb ob 0.022u\nR34 ob 0 270k\n",
+        sine("from", 0.0, size, hz),
+        triode("1", T6SL7, "ga", "pa", "ka"),
+        triode("2", T6SL7, "gb", "pb", "kb"),
+    );
+    let theirs = spice("b15-paraphase", &netlist, &["pa", "pb"], n);
+    let mut inverter = portaflex::Inverter::new(RATE);
+    let [a, b] = ours(n, 0.0, size, hz, |v| {
+        inverter.circuit.advance(v);
+        let (a, b) = inverter.plates();
+        [a, b]
+    });
+    check("b15 inverter, first plate", &a, &theirs[0], 0.005);
+    check("b15 inverter, second plate", &b, &theirs[1], 0.005);
+}
+
+const PORTAFLEX_OUTPUT: Output = Output {
+    name: "b15",
+    stage: PORTAFLEX_POWER,
+    tube: P6L6,
+    coupling: "0.022u",
+    leak: "270k",
+    bias: 0.0,
+    cathode: Some(("250", "50u")),
+    load: 2_250.0,
+    unloaded: 465.0,
+    rectifier: 150.0,
+    reservoir: "40u",
+    dropper: 1_750.0,
+    preamp: 0.008,
+    transformer_hz: 22.0,
+    speaker_hz: 60.0,
+    full: 370.0,
+};
+
+#[test]
+#[ignore = "needs ngspice"]
+fn portaflex_output_stage_playing_softly() {
+    output_stage(&PORTAFLEX_OUTPUT, 5.0);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn portaflex_output_stage_driven_hard() {
+    output_stage(&PORTAFLEX_OUTPUT, 60.0);
 }
