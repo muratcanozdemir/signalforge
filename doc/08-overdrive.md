@@ -15,6 +15,12 @@ first page built the way the amps will be: from the circuit, solved sample by sa
 <label>Tone <input type="range" data-control="1" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
 <label>Level <input type="range" data-control="2" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
 <label>Pedal (off, on) <input type="range" data-control="3" min="0" max="1" step="1" value="1"> <output></output></label>
+<label>Plays <select data-control="4">
+<option value="0">your keys only</option>
+<option value="1">strummed chords</option>
+<option value="2">picked arpeggio</option>
+<option value="3">lead line</option>
+</select></label>
 </p>
 </div>
 

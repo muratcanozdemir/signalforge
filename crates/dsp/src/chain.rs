@@ -2,7 +2,7 @@
 //! effects after it.
 
 use crate::bass::Bass;
-use crate::cabinet::Cabinet;
+use crate::cabinet::{Cabinet, Impulse};
 use crate::chorus::Chorus;
 use crate::fx::{Echo, Reverb, Tremolo};
 use crate::guitar::Guitar;
@@ -39,8 +39,10 @@ pub const ECHO_REPEATS: usize = 19;
 pub const REVERB: usize = 20;
 pub const REVERB_SECONDS: usize = 21;
 pub const LEVEL: usize = 22;
+/// What the guitar plays by itself: 0 for only the keys.
+pub const PHRASE: usize = 23;
 /// How many controls there are.
-pub const CONTROLS: usize = 23;
+pub const CONTROLS: usize = 24;
 
 /// Each control's lowest, highest and starting value.
 pub const RANGES: [(f64, f64, f64); CONTROLS] = [
@@ -67,6 +69,7 @@ pub const RANGES: [(f64, f64, f64); CONTROLS] = [
     (0.0, 1.0, 0.0),   // reverb level
     (0.3, 4.0, 1.5),   // reverb time, seconds
     (0.0, 1.0, 0.5),   // room level
+    (0.0, 3.0, 0.0),   // guitar phrase
 ];
 // ANCHOR_END: controls
 
@@ -90,6 +93,8 @@ pub struct Chain {
     over: Oversampler,
     /// All five, built at the start: building one takes too long to do while sound is playing.
     amps: [(Amp, Cabinet); 5],
+    /// A measured response of the player's own, used in place of whichever cabinet it is.
+    impulse: Impulse,
     chorus: Chorus,
     rotary: Leslie,
     tremolo: Tremolo,
@@ -117,6 +122,7 @@ impl Chain {
             pedal: Pedal::new(sample_rate),
             over: Oversampler::new(TIMES),
             amps: Amp::all(sample_rate),
+            impulse: Impulse::new(sample_rate),
             chorus: Chorus::new(sample_rate),
             rotary: Leslie::new(sample_rate),
             tremolo: Tremolo::default(),
@@ -171,6 +177,9 @@ impl Instrument for Chain {
 
     fn set(&mut self, control: usize, value: f64) {
         self.controls.set(control, value);
+        if control == PHRASE {
+            self.guitar.set(crate::guitar::PHRASE, value);
+        }
         if (DRIVE..=PRESENCE).contains(&control) {
             self.turn_knobs();
         }
@@ -178,6 +187,10 @@ impl Instrument for Chain {
 
     fn recording(&mut self, samples: usize) -> &mut [f32] {
         self.recording.room(samples, self.sample_rate)
+    }
+
+    fn impulse(&mut self, samples: usize) -> &mut [f32] {
+        self.impulse.room(samples)
     }
 
     fn advance(&mut self) -> f64 {
@@ -204,7 +217,10 @@ impl Instrument for Chain {
         if let Some((amp, cabinet)) = amp.checked_sub(1).and_then(|i| self.amps.get_mut(i)) {
             x = self.over.advance(x, |v| amp.advance(v));
             if c.get(SPEAKER) >= 0.5 {
-                x = cabinet.advance(x, rate);
+                x = match self.impulse.advance(x) {
+                    Some(measured) => measured,
+                    None => cabinet.advance(x),
+                };
             }
         }
         // A sound that is not a number would circle in the echoes for ever.

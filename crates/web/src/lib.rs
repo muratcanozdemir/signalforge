@@ -84,6 +84,14 @@ pub extern "C" fn recording(samples: u32) -> *mut f32 {
     at
 }
 
+/// The same for a cabinet's impulse response. None at all takes it out.
+#[unsafe(no_mangle)]
+pub extern "C" fn impulse(samples: u32) -> *mut f32 {
+    let mut at = std::ptr::null_mut();
+    with(|i| at = i.impulse(samples as usize).as_mut_ptr());
+    at
+}
+
 /// Computes the next block and returns where it is in the module's memory.
 #[unsafe(no_mangle)]
 pub extern "C" fn render() -> *const f32 {

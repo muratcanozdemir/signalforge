@@ -2,7 +2,7 @@
 
 use std::f64::consts::TAU;
 
-use crate::cabinet::{Cabinet, FOUR_TENS, FOUR_TWELVES, ONE_TWELVE, TWO_TWELVES, Voice};
+use crate::cabinet::{Cabinet, FOUR_TENS, FOUR_TWELVES, Impulse, ONE_TWELVE, TWO_TWELVES, Voice};
 use crate::chime::Chime;
 use crate::deluxe::Deluxe;
 use crate::guitar::Guitar;
@@ -22,6 +22,8 @@ const PITCH: usize = 6;
 const BASS: usize = 7;
 const MIDDLE: usize = 8;
 const PRESENCE: usize = 9;
+/// What the guitar plays by itself.
+const PHRASE: usize = 10;
 
 pub const GUITAR: usize = 0;
 pub const PIANO: usize = 1;
@@ -53,7 +55,7 @@ impl Amp {
             (head(PLEXI), FOUR_TWELVES),
             (Amp::Chime(Box::new(Chime::new(fast))), TWO_TWELVES),
         ]
-        .map(|(amp, voice)| (amp, Cabinet::new(voice)))
+        .map(|(amp, voice)| (amp, Cabinet::new(voice, sample_rate)))
     }
 
     /// Volume, treble, bass, middle and presence, as far as the amp has them.
@@ -107,7 +109,7 @@ impl Recording {
 
 pub struct Rig {
     sample_rate: f64,
-    controls: Controls<10>,
+    controls: Controls<11>,
     guitar: Guitar,
     piano: Piano,
     organ: Organ,
@@ -116,6 +118,8 @@ pub struct Rig {
     over: Oversampler,
     amp: Amp,
     cabinet: Cabinet,
+    /// A measured response of the player's own, which takes the cabinet's place.
+    impulse: Impulse,
 }
 
 impl Rig {
@@ -160,6 +164,7 @@ impl Rig {
                 (0.0, 1.0, 0.5),                // bass, where the amp has it
                 (0.0, 1.0, 0.5),                // middle
                 (0.0, 1.0, 0.3),                // presence
+                (0.0, 3.0, 0.0),                // phrase
             ]),
             guitar: Guitar::new(sample_rate),
             piano: Piano::new(sample_rate),
@@ -168,7 +173,8 @@ impl Rig {
             phase: 0.0,
             over: Oversampler::new(TIMES),
             amp,
-            cabinet: Cabinet::new(voice),
+            cabinet: Cabinet::new(voice, sample_rate),
+            impulse: Impulse::new(sample_rate),
         };
         rig.turn_knobs();
         rig
@@ -220,6 +226,9 @@ impl Instrument for Rig {
 
     fn set(&mut self, control: usize, value: f64) {
         self.controls.set(control, value);
+        if control == PHRASE {
+            self.guitar.set(crate::guitar::PHRASE, value);
+        }
         // Only knobs that are inside the amp: each turn costs some arithmetic.
         if matches!(control, VOLUME | TONE | BASS | MIDDLE | PRESENCE) {
             self.turn_knobs();
@@ -230,12 +239,19 @@ impl Instrument for Rig {
         self.recording.room(samples, self.sample_rate)
     }
 
+    fn impulse(&mut self, samples: usize) -> &mut [f32] {
+        self.impulse.room(samples)
+    }
+
     fn advance(&mut self) -> f64 {
         let volts = self.controls.get(INPUT) * self.dry();
         let amp = &mut self.amp;
         let mut out = self.over.advance(volts, |v| amp.advance(v));
         if self.controls.get(CABINET) >= 0.5 {
-            out = self.cabinet.advance(out, self.sample_rate);
+            out = match self.impulse.advance(out) {
+                Some(measured) => measured,
+                None => self.cabinet.advance(out),
+            };
         }
         self.controls.get(OUTPUT) * out
     }

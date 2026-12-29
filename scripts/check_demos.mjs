@@ -123,6 +123,34 @@ try {
       assert(peak <= 1, `${page} #${i} is louder than full scale: ${peak}`);
       if (playable) await key("keyUp", "a");
       console.log(`${page} #${i}: peak ${peak.toFixed(2)}`);
+
+      // A speaker of one's own: a small WAV file, made here and handed to the file input.
+      if (await run(`!!${root}.querySelector("input.impulse")`)) {
+        await run(`(() => {
+          const samples = 64, wav = new DataView(new ArrayBuffer(44 + 2 * samples));
+          const text = (at, word) => [...word].forEach((c, i) => wav.setUint8(at + i, c.charCodeAt(0)));
+          text(0, "RIFF"); wav.setUint32(4, 36 + 2 * samples, true); text(8, "WAVE");
+          text(12, "fmt "); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true);
+          wav.setUint32(24, 48000, true); wav.setUint32(28, 96000, true);
+          wav.setUint16(32, 2, true); wav.setUint16(34, 16, true);
+          text(36, "data"); wav.setUint32(40, 2 * samples, true); wav.setInt16(44, 20000, true);
+          const files = new DataTransfer();
+          files.items.add(new File([wav.buffer], "click.wav", { type: "audio/wav" }));
+          const input = ${root}.querySelector("input.impulse");
+          input.files = files.files;
+          input.dispatchEvent(new Event("change"));
+        })()`);
+        await until(`the speaker file on ${page} #${i}`, () => run(`!${root}.querySelector("input.impulse + button").disabled`));
+        await run(`${root}.querySelector("input.impulse + button").click()`);
+      }
+
+      // A guitar that plays by itself must be heard with no key held.
+      const phrases = `[...${root}.querySelectorAll("select")].find((s) => s.options[1]?.text === "strummed chords")`;
+      if (await run(`!!${phrases}`)) {
+        await run(`(() => { const s = ${phrases}; s.value = "1"; s.dispatchEvent(new Event("change")); })()`);
+        await until(`the phrase on ${page} #${i}`, () => run(`Number(${root}.dataset.peak) > 0.05`));
+        console.log(`${page} #${i}: plays by itself`);
+      }
     }
   }
   // Every file of ours must carry a version, or a browser may pair it with an older one.

@@ -70,8 +70,15 @@ fn spice(name: &str, netlist: &str, nodes: &[&str], samples: usize) -> Vec<Vec<f
         let _ = write!(all, " v({n})");
         all
     });
+    // The speaker's coil with plates hitting zero is more than ngspice can step through at the
+    // tightest setting.
+    let tolerance = if netlist.contains("Lcoil") {
+        "reltol=1e-4 itl4=200"
+    } else {
+        "reltol=1e-6"
+    };
     let deck = format!(
-        "{name}\n{netlist}.options reltol=1e-6 method=trap\n.control\n\
+        "{name}\n{netlist}.options {tolerance} method=trap\n.control\n\
          tran {step:e} {stop:e} 0 {:e}\nlinearize\nset wr_singlescale\nwrdata out.data{wanted}\n\
          .endc\n.end\n",
         step / 8.0
@@ -90,6 +97,11 @@ fn spice(name: &str, netlist: &str, nodes: &[&str], samples: usize) -> Vec<Vec<f
         )
     });
     std::fs::remove_dir_all(&dir).expect("scratch directory removed");
+    assert!(
+        !String::from_utf8_lossy(&run.stderr).contains("aborted")
+            && !String::from_utf8_lossy(&run.stdout).contains("aborted"),
+        "{name}: the simulation gave up"
+    );
     let rows: Vec<Vec<f64>> = data
         .lines()
         .map(|line| {
@@ -490,6 +502,31 @@ struct Output {
     reservoir: &'static str,
     dropper: f64,
     preamp: f64,
+    /// Where the transformer gives up the bass, and where the speaker resonates.
+    transformer_hz: f64,
+    speaker_hz: f64,
+    /// The full plate swing.
+    full: f64,
+}
+
+/// The transformer with an 8 ohm speaker across it, between node `u` and ground.
+fn load(of: &Output) -> String {
+    let scale = of.load / 8.0;
+    let w = TAU * of.speaker_hz;
+    let henries = of.load / (TAU * of.transformer_hz);
+    let knee = of.full / (TAU * 50.0);
+    format!(
+        "Bflux 0 flux I = V(u) - 20 * V(flux)\nCflux flux 0 1\n\
+         Lp u 0 {henries}\nBsat u 0 I = V(flux) / {henries} * pow(min(abs(V(flux)) / {knee}, 1.6), 8)\n\
+         Rwire u m1 {}\nLcoil m1 m2 {}\nRiron m1 m2 {}\n\
+         Rcone m2 0 {}\nLcone m2 0 {}\nCcone m2 0 {}\n",
+        6.4 * scale,
+        1e-3 * scale,
+        40.0 * scale,
+        45.0 * scale,
+        45.0 * scale / (w * 4.0),
+        4.0 / (w * 45.0 * scale),
+    )
 }
 
 const DELUXE_OUTPUT: Output = Output {
@@ -505,6 +542,9 @@ const DELUXE_OUTPUT: Output = Output {
     reservoir: "16u",
     dropper: 8_200.0,
     preamp: 0.004,
+    transformer_hz: 45.0,
+    speaker_hz: 115.0,
+    full: 300.0,
 };
 
 const BASSMAN_OUTPUT: Output = Output {
@@ -520,6 +560,9 @@ const BASSMAN_OUTPUT: Output = Output {
     reservoir: "40u",
     dropper: 500.0,
     preamp: 0.01,
+    transformer_hz: 30.0,
+    speaker_hz: 95.0,
+    full: 400.0,
 };
 
 const JTM45_OUTPUT: Output = Output {
@@ -527,6 +570,7 @@ const JTM45_OUTPUT: Output = Output {
     stage: JTM45_POWER,
     load: 1_650.0,
     reservoir: "32u",
+    speaker_hz: 125.0,
     ..BASSMAN_OUTPUT
 };
 
@@ -543,6 +587,9 @@ const PLEXI_OUTPUT: Output = Output {
     reservoir: "50u",
     dropper: 200.0,
     preamp: 0.012,
+    transformer_hz: 20.0,
+    speaker_hz: 125.0,
+    full: 450.0,
 };
 
 const CHIME_OUTPUT: Output = Output {
@@ -558,10 +605,13 @@ const CHIME_OUTPUT: Output = Output {
     reservoir: "16u",
     dropper: 200.0,
     preamp: 0.006,
+    transformer_hz: 40.0,
+    speaker_hz: 105.0,
+    full: 270.0,
 };
 
-/// Two output tubes (or pairs), their coupling capacitors, the cathodes, the transformer as an
-/// ideal load and the sagging supply.
+/// Two output tubes (or pairs), their coupling capacitors, the cathodes, the transformer with its
+/// speaker and the sagging supply.
 fn output_stage(of: &Output, size: f64) {
     let (hz, n) = (440.0, 8000);
     let (a, b) = (200.0, 50.0);
@@ -598,7 +648,7 @@ fn output_stage(of: &Output, size: f64) {
     let netlist = format!(
         "Va a 0 SIN({a} {size} {hz})\nVb b 0 SIN({b} {} {hz})\nVbias bias 0 {}\nC1 a g1 {}\n\
          R1 g1 bias 220k\nC2 b g2 {}\nR2 g2 bias 220k\n{}{}\
-         Bu u 0 V = {} * (V(i1) - V(i2))\n\
+         Bu 0 u I = V(i1) - V(i2)\n{}\
          Bcharge 0 supply I = V(supply) < {} ? ({} - V(supply)) / {} : 0\n\
          Bdrawn supply 0 I = V(i1) + V(i2)\nRdrop supply screen {}\n\
          Bscreen screen 0 I = V(s1) + V(s2) + {}\nCs supply 0 {}\nCsc screen 0 {}\n{cathode}",
@@ -608,7 +658,7 @@ fn output_stage(of: &Output, size: f64) {
         of.coupling,
         tube("1", "g1", '-'),
         tube("2", "g2", '+'),
-        of.load,
+        load(of),
         of.unloaded,
         of.unloaded,
         of.rectifier,
@@ -640,11 +690,13 @@ fn output_stage(of: &Output, size: f64) {
             column.push(value);
         }
     }
+    // Hard driven, the two part briefly at the sharp knee of the plates' curves.
+    let within = if size > 20.0 { 0.02 } else { 0.01 };
     check(
         &format!("{} transformer swing", of.name),
         &out[0],
         &theirs[0],
-        0.01,
+        within,
     );
     for (what, column) in [("supply", 1), ("screens", 2), ("cathodes", 3)] {
         let worst = out[column]

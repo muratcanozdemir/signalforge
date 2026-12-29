@@ -307,6 +307,40 @@ function loadRecording(root, audio) {
   });
 }
 
+/** A measured cabinet from the reader's own disk, used in place of the built-in one. */
+function loadImpulse(root, audio) {
+  const input = root.querySelector("input.impulse");
+  if (!input) return;
+  const builtIn = document.createElement("button");
+  builtIn.type = "button";
+  builtIn.textContent = "Built-in speaker";
+  builtIn.disabled = true;
+  input.after(builtIn);
+  input.addEventListener("change", async () => {
+    if (!input.files[0]) return;
+    try {
+      // Decoding also brings the file to the sound card's rate.
+      const sound = await audio.context.decodeAudioData(await input.files[0].arrayBuffer());
+      // One microphone: mixing two would cancel some pitches. Silence before the click is cut.
+      const data = sound.getChannelData(0);
+      const peak = data.reduce((top, x) => Math.max(top, Math.abs(x)), 0);
+      if (!(peak > 0)) throw new Error("it is silent");
+      const from = data.findIndex((x) => Math.abs(x) > 0.01 * peak);
+      audio.send("impulse", data.slice(from, from + 2048));
+      builtIn.disabled = false;
+      input.setCustomValidity("");
+    } catch (error) {
+      input.setCustomValidity(`Could not read that file: ${error.message}`);
+      input.reportValidity();
+    }
+  });
+  builtIn.addEventListener("click", () => {
+    audio.send("impulse", new Float32Array(0));
+    input.value = "";
+    builtIn.disabled = true;
+  });
+}
+
 function setUp(root, audio, { top, first, bench, grid, preset = [] }) {
   const inputs = [...root.querySelectorAll("[data-control]")];
   const apply = (input) => audio.send("set_control", Number(input.dataset.control), Number(input.value));
@@ -317,6 +351,7 @@ function setUp(root, audio, { top, first, bench, grid, preset = [] }) {
   }
   for (const [control, value] of preset) audio.send("set_control", control, value);
   loadRecording(root, audio);
+  loadImpulse(root, audio);
   grid?.(root, audio);
   if (!bench) {
     keyboard(root, audio, first);

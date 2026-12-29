@@ -26,6 +26,7 @@ pub mod osc;
 pub mod output;
 pub mod overdrive;
 pub mod pad;
+pub mod phrase;
 pub mod piano;
 pub mod power;
 pub mod resample;

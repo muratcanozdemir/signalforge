@@ -129,10 +129,12 @@ const DRIVE: usize = 0;
 const TONE: usize = 1;
 const LEVEL: usize = 2;
 const ON: usize = 3;
+/// What the guitar plays by itself.
+const PHRASE: usize = 4;
 
 /// The pedal with a guitar plugged in.
 pub struct Overdrive {
-    controls: Controls<4>,
+    controls: Controls<5>,
     guitar: Guitar,
     pedal: Pedal,
 }
@@ -145,6 +147,7 @@ impl Overdrive {
                 (0.0, 1.0, 0.5), // tone
                 (0.0, 1.0, 0.5), // level
                 (0.0, 1.0, 1.0), // switched in
+                (0.0, 3.0, 0.0), // phrase
             ]),
             guitar: Guitar::new(sample_rate),
             pedal: Pedal::new(sample_rate),
@@ -165,6 +168,9 @@ impl Instrument for Overdrive {
 
     fn set(&mut self, control: usize, value: f64) {
         self.controls.set(control, value);
+        if control == PHRASE {
+            self.guitar.set(crate::guitar::PHRASE, value);
+        }
         self.pedal
             .set(self.controls.get(DRIVE), self.controls.get(TONE));
     }

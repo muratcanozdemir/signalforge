@@ -3,6 +3,7 @@ use std::f64::consts::TAU;
 use dsp::chime::Chime;
 use dsp::deluxe::{Deluxe, Front, Inverter};
 use dsp::fft::fft;
+use dsp::guitar::Guitar;
 use dsp::head::{BASSMAN, Design, Head, JTM45, PLEXI};
 use dsp::instrument::Instrument;
 use dsp::power::{BASSMAN_POWER, DELUXE, PushPull, VOX_POWER};
@@ -307,7 +308,8 @@ fn a_cranked_british_amp_stays_steady() {
         amp.set(1.0, 1.0, 1.0, 1.0, 1.0);
         for i in 0..38_400 {
             let out = amp.advance(0.5 * sine(i, 220.0));
-            assert!(out.is_finite() && out.abs() < 2.0, "{i}: {out}");
+            // The speaker's coil and resonance lift the voltage above a resistor's.
+            assert!(out.is_finite() && out.abs() < 3.0, "{i}: {out}");
         }
         let rest = (0..192_000)
             .map(|_| amp.advance(0.0).abs())
@@ -429,9 +431,26 @@ fn a_cranked_chime_amp_stays_steady() {
     amp.set(1.0, 1.0, 1.0, 0.0);
     for i in 0..19_200 {
         let out = amp.advance(0.5 * sine(i, 220.0));
-        assert!(out.is_finite() && out.abs() < 2.0, "{i}: {out}");
+        // A speaker's resonance and coil lift the voltage above what a plain resistor would see.
+        assert!(out.is_finite() && out.abs() < 3.0, "{i}: {out}");
     }
     let out: Vec<f64> = (0..96_000).map(|_| amp.advance(0.0)).collect();
     let rest = out[72_000..].iter().fold(0.0_f64, |m, x| m.max(x.abs()));
     assert!(rest < 0.01, "{rest}");
+}
+
+/// A loop that is near to ringing magnifies the smallest difference in what goes in. This needs a
+/// rough signal, a plucked string, and the rate the page runs the amps at.
+#[test]
+fn a_hair_of_difference_going_in_stays_a_hair_coming_out() {
+    let mut string = Guitar::new(48_000.0);
+    string.note_on(52, 0.8);
+    let dry: Vec<f64> = (0..2048).map(|_| 0.5 * string.advance()).collect();
+    for (name, design) in [("bassman", BASSMAN), ("jtm45", JTM45), ("plexi", PLEXI)] {
+        let (mut one, mut two) = (Head::new(design, 96_000.0), Head::new(design, 96_000.0));
+        let apart = dry.iter().flat_map(|&v| [v, v]).fold(0.0_f64, |m, v| {
+            m.max((one.advance(v) - two.advance(v * (1.0 + 1e-9))).abs())
+        });
+        assert!(apart < 1e-4, "{name}: {apart}");
+    }
 }

@@ -29,6 +29,13 @@ controls that most amps since have copied, and was the starting point for
 <label>Presence <input type="range" data-control="9" min="0" max="1" step="0.05" value="0.3"> <output></output></label>
 <label>Pickup strength <input type="range" data-control="3" min="0" max="2" step="0.05" value="0.5"> <output></output> V</label>
 <label>Speaker (off, on) <input type="range" data-control="4" min="0" max="1" step="1" value="1"> <output></output></label>
+<label>Plays <select data-control="10">
+<option value="0">your keys only</option>
+<option value="1">strummed chords</option>
+<option value="2">picked arpeggio</option>
+<option value="3">lead line</option>
+</select></label>
+<label>Your own speaker (impulse response) <input type="file" class="impulse" accept="audio/*,.wav"></label>
 <label>Room level <input type="range" data-control="5" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
 </p>
 </div>
@@ -95,9 +102,13 @@ sample, and what is not fed back comes out louder.
 {{#include ../crates/dsp/src/head.rs:pair}}
 ```
 
+The speaker loads this amp as it does the [small one](09-tweed-deluxe.md), and here the loop
+fights back: where the speaker would make the voltage rise, the feedback holds it down.
+
 A loop like this cannot wait. If the speaker's signal arrives even one sample late, an amp with
 much feedback starts to sing by itself. So the inverter's circuit is solved together with a
-stand-in for the output stage, and the stand-in is corrected afterwards.
+stand-in for the output stage: a guess at where the speaker's voltage is heading, and how much
+the inverter will move it.
 
 ```rust,ignore
 {{#include ../crates/dsp/src/head.rs:loop}}
@@ -113,7 +124,8 @@ For what a frequency response can say about a tone stack, and why it cannot desc
 
 ## What is simpler than the real thing
 
-- The output transformer is ideal, and the speakers are a few filters chosen by hand.
+- The speakers are modelled by hand unless you load your own; see the
+  [small combo](09-tweed-deluxe.md) for them and for the transformer and speaker load.
 - In the feedback loop the output stage is taken to respond as it does when quiet, and corrected
   a sample later.
 - The normal channel is left out, apart from the resistor it hangs on the bright one.

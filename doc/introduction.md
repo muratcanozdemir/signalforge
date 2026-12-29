@@ -13,4 +13,7 @@ filters or sampling in more depth, it links there.
 The last part, [Put them together](13-signal-chain.md), chains them: that is how a sound of your
 own gets made. [Match the sound](14-match-the-sound.md) turns that into a game.
 
+On the pages with a guitar, **Plays** lets it strum or pick by itself, which sounds far more
+like a player than computer keys do.
+
 Sound starts only when you press a button. Begin with the volume low.

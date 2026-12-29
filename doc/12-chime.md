@@ -26,6 +26,13 @@ circuit called **Top Boost**, with its own treble and bass controls, and that is
 <label>Cut <input type="range" data-control="9" min="0" max="1" step="0.05" value="0.2"> <output></output></label>
 <label>Pickup strength <input type="range" data-control="3" min="0" max="2" step="0.05" value="0.5"> <output></output> V</label>
 <label>Speaker (off, on) <input type="range" data-control="4" min="0" max="1" step="1" value="1"> <output></output></label>
+<label>Plays <select data-control="10">
+<option value="0">your keys only</option>
+<option value="1">strummed chords</option>
+<option value="2">picked arpeggio</option>
+<option value="3">lead line</option>
+</select></label>
+<label>Your own speaker (impulse response) <input type="file" class="impulse" accept="audio/*,.wav"></label>
 <label>Room level <input type="range" data-control="5" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
 </p>
 </div>
@@ -81,7 +88,8 @@ than the highs themselves rise.
 ### No feedback, and "cut"
 
 Unlike the Bassman and the British stack, nothing comes back from the speaker. The amp is looser
-and breaks up gradually. The one control after the preamp, **cut**, works backwards: more of it
+and breaks up gradually, and the speaker's resonance and coil
+come through in full. The one control after the preamp, **cut**, works backwards: more of it
 means less treble.
 
 ```rust,ignore
@@ -95,7 +103,8 @@ drawing says 10 V across that resistor at rest, and the model finds about the sa
 
 ## What is simpler than the real thing
 
-- The output transformer is ideal, and the speakers are a few filters chosen by hand.
+- The speakers are modelled by hand unless you load your own, and the transformer's figures are
+  typical ones; see the [small combo](09-tweed-deluxe.md).
 - The other channels, the tremolo and the vibrato are left out.
 - The four EL84s are two doubled ones, from published model figures with the screen current
   set from the datasheet.

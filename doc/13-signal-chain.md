@@ -22,6 +22,12 @@ and something is done to what comes out. Here the pieces of the earlier pages st
 </select></label>
 <label>Recording <input type="file" class="recording" data-source="5" accept="audio/*"></label>
 <label>Strength <input type="range" data-control="1" min="0" max="2" step="0.05" value="0.5"> <output></output> V</label>
+<label>Guitar plays <select data-control="23">
+<option value="0">your keys only</option>
+<option value="1">strummed chords</option>
+<option value="2">picked arpeggio</option>
+<option value="3">lead line</option>
+</select></label>
 </fieldset>
 <fieldset>
 <legend>2. Overdrive pedal</legend>
@@ -46,6 +52,7 @@ and something is done to what comes out. Here the pieces of the earlier pages st
 <label>Middle <input type="range" data-control="10" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
 <label>Presence or cut <input type="range" data-control="11" min="0" max="1" step="0.05" value="0.3"> <output></output></label>
 <label>Speaker (off, on) <input type="range" data-control="12" min="0" max="1" step="1" value="1"> <output></output></label>
+<label>Your own speaker (impulse response) <input type="file" class="impulse" accept="audio/*,.wav"></label>
 </fieldset>
 <fieldset>
 <legend>4. Effects</legend>
@@ -137,7 +144,8 @@ $$
 ## What is simpler than the real thing
 
 - A pedal's output and an amp's input load each other. Here each stage hands the next a voltage.
-- One speaker goes with each amp, and it cannot be swapped.
+- One built-in speaker goes with each amp. An impulse response of your own takes the place of
+  whichever it is, but the load the amp's valves feel stays that amp's.
 - Tremolo, echo and reverb are plain digital effects, not models of any unit. Old amps had spring
   reverb and tape echo, which sound different.
 
