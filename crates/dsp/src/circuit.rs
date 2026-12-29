@@ -4,6 +4,7 @@
 //! The linear parts are inverted once, and again only when a potentiometer moves. Each sample then
 //! needs a matrix times a vector, and Newton's method on the voltages across those parts alone.
 
+use crate::jfet::Jfet;
 use crate::tubes::{self, Triode};
 
 /// The most unknowns (node voltages and source currents) a circuit may have.
@@ -23,6 +24,8 @@ enum Device {
     Diodes,
     /// Two ports: grid to cathode, then plate to cathode.
     Triode(Triode),
+    /// Two ports: gate to source, then drain to source.
+    Jfet(Jfet),
 }
 
 enum Element {
@@ -222,6 +225,13 @@ impl Circuit {
         self.port(plate, cathode, 20.0, 150.0);
     }
 
+    /// An n-channel junction FET.
+    pub fn jfet(&mut self, fet: Jfet, gate: usize, drain: usize, source: usize) {
+        self.devices.push(Device::Jfet(fet));
+        self.port(gate, source, 0.1, -0.5);
+        self.port(drain, source, 2.0, 5.0);
+    }
+
     /// A voltage source from ground. Returns a handle for [`Circuit::set_supply`].
     pub fn supply(&mut self, node: usize, volts: f64) -> usize {
         let row = self.row();
@@ -404,6 +414,17 @@ impl Circuit {
                     amps[p + 1] = plate.amps;
                     slope[p + 1][p] = plate.by_grid;
                     slope[p + 1][p + 1] = plate.by_plate;
+                    p += 2;
+                }
+                Device::Jfet(fet) => {
+                    // The gate is a diode to the channel.
+                    let exponent = (v[p] / DIODE_NVT).clamp(-40.0, 40.0);
+                    amps[p] = DIODE_IS * (exponent.exp() - 1.0);
+                    slope[p][p] = DIODE_IS / DIODE_NVT * exponent.exp();
+                    let drain = fet.drain(v[p], v[p + 1]);
+                    amps[p + 1] = drain.amps;
+                    slope[p + 1][p] = drain.by_grid;
+                    slope[p + 1][p + 1] = drain.by_plate;
                     p += 2;
                 }
             }

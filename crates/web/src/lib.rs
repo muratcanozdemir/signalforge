@@ -57,6 +57,7 @@ pub extern "C" fn init(sample_rate: f64, kind: u32) {
         16 => Box::new(Chain::new(sample_rate)),
         17 => Box::new(Rig::portaflex(sample_rate)),
         18 => Box::new(Rig::svt(sample_rate)),
+        19 => Box::new(Rig::gk(sample_rate)),
         _ => Box::new(Piano::new(sample_rate)),
     };
     INSTRUMENT.set(Some(instrument));

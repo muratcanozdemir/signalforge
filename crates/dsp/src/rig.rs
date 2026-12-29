@@ -3,11 +3,12 @@
 use std::f64::consts::TAU;
 
 use crate::cabinet::{
-    Cabinet, EIGHT_TENS, FOUR_TENS, FOUR_TWELVES, Impulse, ONE_FIFTEEN, ONE_TWELVE, TWO_TWELVES,
-    Voice,
+    BASS_FOUR_TENS, Cabinet, EIGHT_TENS, FOUR_TENS, FOUR_TWELVES, Impulse, ONE_FIFTEEN, ONE_TWELVE,
+    TWO_TWELVES, Voice,
 };
 use crate::chime::Chime;
 use crate::deluxe::Deluxe;
+use crate::gk::{Gk, Knobs};
 use crate::guitar::Guitar;
 use crate::head::{BASSMAN, Design, Head, JTM45, PLEXI};
 use crate::instrument::{Controls, Instrument};
@@ -29,6 +30,9 @@ const MIDDLE: usize = 8;
 const PRESENCE: usize = 9;
 /// What the guitar plays by itself.
 const PHRASE: usize = 10;
+/// The solid-state head's boost knob and switches: lo cut, mid contour and hi boost.
+const BOOST: usize = 11;
+const HI_BOOST: usize = 14;
 
 pub const GUITAR: usize = 0;
 pub const PIANO: usize = 1;
@@ -49,11 +53,12 @@ pub enum Amp {
     Chime(Box<Chime>),
     Portaflex(Box<Portaflex>),
     Svt(Box<Svt>),
+    Gk(Box<Gk>),
 }
 
 impl Amp {
     /// Every amp with its speaker, running at `TIMES` the sound's rate, in the order of the pages.
-    pub(crate) fn all(sample_rate: f64) -> [(Amp, Cabinet); 7] {
+    pub(crate) fn all(sample_rate: f64) -> [(Amp, Cabinet); 8] {
         let fast = sample_rate * TIMES as f64;
         let head = |design| Amp::Head(Box::new(Head::new(design, fast)));
         [
@@ -64,6 +69,7 @@ impl Amp {
             (Amp::Chime(Box::new(Chime::new(fast))), TWO_TWELVES),
             (Amp::Portaflex(Box::new(Portaflex::new(fast))), ONE_FIFTEEN),
             (Amp::Svt(Box::new(Svt::new(fast))), EIGHT_TENS),
+            (Amp::Gk(Box::new(Gk::new(fast))), BASS_FOUR_TENS),
         ]
         .map(|(amp, voice)| (amp, Cabinet::new(voice, sample_rate)))
     }
@@ -77,6 +83,28 @@ impl Amp {
             Amp::Chime(amp) => amp.set(volume, treble, bass, presence),
             Amp::Portaflex(amp) => amp.set(volume, treble, bass),
             Amp::Svt(amp) => amp.set(volume, treble, bass, middle),
+            // Its two middle bands take the places of middle and presence.
+            Amp::Gk(amp) => amp.set(Knobs {
+                volume,
+                treble,
+                bass,
+                lo_mid: middle,
+                hi_mid: presence,
+                ..amp.knobs
+            }),
+        }
+    }
+
+    /// The boost control and the three voicing switches, for the one amp that has them.
+    pub(crate) fn set_voicing(&mut self, [boost, lo_cut, contour, hi_boost]: [f64; 4]) {
+        if let Amp::Gk(amp) = self {
+            amp.set(Knobs {
+                boost,
+                lo_cut: lo_cut >= 0.5,
+                contour: contour >= 0.5,
+                hi_boost: hi_boost >= 0.5,
+                ..amp.knobs
+            });
         }
     }
 
@@ -87,6 +115,7 @@ impl Amp {
             Amp::Chime(amp) => amp.advance(volts),
             Amp::Portaflex(amp) => amp.advance(volts),
             Amp::Svt(amp) => amp.advance(volts),
+            Amp::Gk(amp) => amp.advance(volts),
         }
     }
 }
@@ -123,7 +152,7 @@ impl Recording {
 
 pub struct Rig {
     sample_rate: f64,
-    controls: Controls<11>,
+    controls: Controls<15>,
     guitar: Guitar,
     bass_guitar: Guitar,
     piano: Piano,
@@ -168,6 +197,15 @@ impl Rig {
         rig
     }
 
+    /// The solid-state bass head, with a bass guitar plugged in and every tone control flat.
+    pub fn gk(sample_rate: f64) -> Self {
+        let amp = Amp::Gk(Box::new(Gk::new(sample_rate * TIMES as f64)));
+        let mut rig = Rig::new(sample_rate, amp, BASS_FOUR_TENS);
+        rig.controls.set(SOURCE, BASS_GUITAR as f64);
+        rig.set(PRESENCE, 0.5);
+        rig
+    }
+
     pub fn chime(sample_rate: f64) -> Self {
         let amp = Amp::Chime(Box::new(Chime::new(sample_rate * TIMES as f64)));
         Rig::new(sample_rate, amp, TWO_TWELVES)
@@ -196,6 +234,10 @@ impl Rig {
                 (0.0, 1.0, 0.5),                // middle
                 (0.0, 1.0, 0.3),                // presence
                 (0.0, 3.0, 0.0),                // phrase
+                (0.0, 1.0, 0.4),                // boost
+                (0.0, 1.0, 0.0),                // lo cut
+                (0.0, 1.0, 0.0),                // mid contour
+                (0.0, 1.0, 0.0),                // hi boost
             ]),
             guitar: Guitar::new(sample_rate),
             bass_guitar: Guitar::bass(sample_rate),
@@ -215,6 +257,8 @@ impl Rig {
     fn turn_knobs(&mut self) {
         let knobs = [VOLUME, TONE, BASS, MIDDLE, PRESENCE].map(|c| self.controls.get(c));
         self.amp.set(knobs);
+        let voicing = std::array::from_fn(|i| self.controls.get(BOOST + i));
+        self.amp.set_voicing(voicing);
     }
 
     fn source(&self) -> usize {
@@ -265,7 +309,10 @@ impl Instrument for Rig {
             self.bass_guitar.set(crate::guitar::PHRASE, value);
         }
         // Only knobs that are inside the amp: each turn costs some arithmetic.
-        if matches!(control, VOLUME | TONE | BASS | MIDDLE | PRESENCE) {
+        if matches!(
+            control,
+            VOLUME | TONE | BASS | MIDDLE | PRESENCE | BOOST..=HI_BOOST
+        ) {
             self.turn_knobs();
         }
     }
