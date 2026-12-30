@@ -1,6 +1,7 @@
 use dsp::fft::fft;
 use dsp::instrument::Instrument;
 use dsp::tract::{PLACES, PLAYS, SHAPES, Tract, Tube};
+use dsp::voice::VOWELS;
 
 const RATE: f64 = 48_000.0;
 const N: usize = 1 << 15;
@@ -42,6 +43,20 @@ fn each_shape_sounds_its_vowel() {
     assert!(ah.0 > 600.0 && (900.0..1400.0).contains(&ah.1), "ah {ah:?}");
     assert!((450.0..750.0).contains(&aw.0) && aw.1 < 1100.0, "aw {aw:?}");
     assert!(oo.0 < 450.0 && oo.1 < 1100.0, "oo {oo:?}");
+}
+
+/// The three middle vowels are near enough to run together unless each is close to its own.
+#[test]
+fn the_middle_vowels_keep_apart() {
+    for v in 1..4 {
+        let found = resonances(&SHAPES[v]);
+        for (found, wanted) in found.iter().zip(&VOWELS[v][..2]) {
+            assert!(
+                (found / wanted - 1.0).abs() < 0.05,
+                "{v}, {wanted}: {found}"
+            );
+        }
+    }
 }
 
 #[test]

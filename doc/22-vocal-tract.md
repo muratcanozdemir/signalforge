@@ -13,9 +13,9 @@ vowel is.
 <button type="button" class="start">Start sound</button>
 <p>Shapes:
 <button type="button" data-shape="2.0, 5.0, 7.0, 5.0, 1.5, 0.5, 0.6, 2.0">ee</button>
-<button type="button" data-shape="1.0, 1.5, 3.0, 4.0, 3.0, 2.5, 3.5, 4.0">eh</button>
-<button type="button" data-shape="1.0, 0.5, 0.7, 1.5, 3.5, 6.0, 7.0, 5.0">ah</button>
-<button type="button" data-shape="1.0, 0.7, 0.6, 0.9, 3.5, 7.0, 5.0, 1.0">aw</button>
+<button type="button" data-shape="1.2, 1.9, 4.6, 5.5, 3.1, 2.5, 4.2, 4.8">eh</button>
+<button type="button" data-shape="1.8, 0.5, 0.3, 1.7, 4.0, 7.8, 7.4, 5.4">ah</button>
+<button type="button" data-shape="2.0, 0.3, 0.3, 0.9, 2.3, 7.2, 4.0, 1.0">aw</button>
 <button type="button" data-shape="1.5, 4.0, 4.0, 1.0, 0.6, 3.5, 5.0, 0.7">oo</button>
 </p>
 <p>
@@ -35,14 +35,14 @@ vowel is.
 <details>
 <summary>Areas of the tube, in cm², from the folds to the lips</summary>
 <p>
-<label>1 <input type="range" data-control="0" min="0.2" max="8" step="0.1" value="1.0"> <output></output></label>
+<label>1 <input type="range" data-control="0" min="0.2" max="8" step="0.1" value="1.8"> <output></output></label>
 <label>2 <input type="range" data-control="1" min="0.2" max="8" step="0.1" value="0.5"> <output></output></label>
-<label>3 <input type="range" data-control="2" min="0.2" max="8" step="0.1" value="0.7"> <output></output></label>
-<label>4 <input type="range" data-control="3" min="0.2" max="8" step="0.1" value="1.5"> <output></output></label>
-<label>5 <input type="range" data-control="4" min="0.2" max="8" step="0.1" value="3.5"> <output></output></label>
-<label>6 <input type="range" data-control="5" min="0.2" max="8" step="0.1" value="6.0"> <output></output></label>
-<label>7 <input type="range" data-control="6" min="0.2" max="8" step="0.1" value="7.0"> <output></output></label>
-<label>8 <input type="range" data-control="7" min="0.2" max="8" step="0.1" value="5.0"> <output></output></label>
+<label>3 <input type="range" data-control="2" min="0.2" max="8" step="0.1" value="0.3"> <output></output></label>
+<label>4 <input type="range" data-control="3" min="0.2" max="8" step="0.1" value="1.7"> <output></output></label>
+<label>5 <input type="range" data-control="4" min="0.2" max="8" step="0.1" value="4.0"> <output></output></label>
+<label>6 <input type="range" data-control="5" min="0.2" max="8" step="0.1" value="7.8"> <output></output></label>
+<label>7 <input type="range" data-control="6" min="0.2" max="8" step="0.1" value="7.4"> <output></output></label>
+<label>8 <input type="range" data-control="7" min="0.2" max="8" step="0.1" value="5.4"> <output></output></label>
 </p>
 </details>
 </div>
@@ -103,8 +103,8 @@ which can be read as a tube like this one, and sends that instead of the sound.
 ## What is simpler than the real thing
 
 The tube is straight and has no nose, tongue tip or teeth, so it makes vowels only. Its walls are
-rigid. The areas are set at eight places and were chosen for the sound, not measured from a
-person. Length changes in steps of one section. The folds are not affected by the waves that
+rigid. The areas are set at eight places. They were fitted or chosen for the sound, not
+measured from a person. Length changes in steps of one section. The folds are not affected by the waves that
 come back to them, as real ones are a little.
 
 ## Exercises
