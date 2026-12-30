@@ -15,6 +15,8 @@ pub const EFFORT: usize = 9;
 pub const VIBRATO: usize = 10;
 pub const BREATH: usize = 11;
 pub const VOLUME: usize = 12;
+/// What it sings by itself, numbered from 1. 0 leaves it to the keys.
+pub const PLAYS: usize = 13;
 
 /// Areas that give roughly each vowel, in the order "ee", "eh", "ah", "aw", "oo". Chosen for the
 /// sound, not measured from anybody.
@@ -24,6 +26,56 @@ pub const SHAPES: [[f64; PLACES]; 5] = [
     [1.0, 0.5, 0.7, 1.5, 3.5, 6.0, 7.0, 5.0],
     [1.0, 0.7, 0.6, 0.9, 3.5, 7.0, 5.0, 1.0],
     [1.5, 4.0, 4.0, 1.0, 0.6, 3.5, 5.0, 0.7],
+];
+
+/// A syllable: its note, the vowel in [`SHAPES`] and its length in beats.
+type Sung = (u8, usize, f64);
+const EE: usize = 0;
+const EH: usize = 1;
+const AH: usize = 2;
+const AW: usize = 3;
+const OO: usize = 4;
+
+/// The opening of Harry Dacre's *Daisy Bell* (1892), and the five vowels up and down a chord,
+/// each with the seconds in its beat.
+const TUNES: [(f64, &[Sung]); 2] = [
+    (
+        0.36,
+        &[
+            (62, EH, 3.0),
+            (59, EE, 3.0),
+            (55, EH, 3.0),
+            (50, EE, 3.0),
+            (52, EE, 1.0),
+            (54, EE, 1.0),
+            (55, AW, 1.0),
+            (52, AH, 2.0),
+            (55, EH, 1.0),
+            (50, OO, 6.0),
+            (57, AH, 3.0),
+            (62, AH, 3.0),
+            (59, EH, 3.0),
+            (55, EE, 3.0),
+            (52, AW, 1.0),
+            (54, AW, 1.0),
+            (55, EH, 1.0),
+            (57, AH, 2.0),
+            (59, AH, 1.0),
+            (57, OO, 6.0),
+        ],
+    ),
+    (
+        0.5,
+        &[
+            (48, EE, 1.0),
+            (52, EH, 1.0),
+            (55, AH, 1.0),
+            (60, AW, 1.0),
+            (55, OO, 1.0),
+            (52, AH, 1.0),
+            (48, OO, 3.0),
+        ],
+    ),
 ];
 
 /// Room for the longest tube at the highest sample rate.
@@ -106,11 +158,17 @@ impl Default for Tube {
 /// The singers of page 21 with a tube for a mouth.
 pub struct Tract {
     sample_rate: f64,
-    controls: Controls<13>,
+    controls: Controls<14>,
     voice: Voice,
     tube: Tube,
     /// The areas now: they glide to where the controls put them.
     areas: [f64; PLACES],
+    /// Where they are gliding to: the controls' areas, or the vowel a tune is on.
+    mouth: [f64; PLACES],
+    /// The syllable a tune comes to next, the samples left of this one, and the note sounding.
+    next: usize,
+    left: f64,
+    sung: Option<u8>,
     clock: u32,
 }
 
@@ -134,11 +192,39 @@ impl Tract {
                 (0.0, 100.0, 40.0), // vibrato, cents
                 (0.0, 1.0, 0.15),   // breath
                 (0.0, 1.0, 0.6),    // volume
+                (0.0, 2.0, 0.0),    // plays
             ]),
             voice: Voice::new(sample_rate),
             tube: Tube::default(),
             areas: ah,
+            mouth: ah,
+            next: 0,
+            left: 0.0,
+            sung: None,
             clock: 0,
+        }
+    }
+
+    /// Moves the tune on one sample.
+    fn sing(&mut self) {
+        let plays = self.controls.get(PLAYS).round() as usize;
+        let Some(&(beat, tune)) = plays.checked_sub(1).and_then(|i| TUNES.get(i)) else {
+            return;
+        };
+        if self.left <= 0.0 {
+            let (note, vowel, beats) = tune[self.next % tune.len()];
+            self.next = (self.next + 1) % tune.len();
+            self.left = beats * beat * self.sample_rate;
+            self.mouth = SHAPES[vowel];
+            self.voice.note_on(note, 0.8);
+            self.sung = Some(note);
+        }
+        self.left -= 1.0;
+        // A short breath before the next syllable.
+        if self.left < 0.06 * self.sample_rate
+            && let Some(note) = self.sung.take()
+        {
+            self.voice.note_off(note);
         }
     }
 }
@@ -153,7 +239,20 @@ impl Instrument for Tract {
     }
 
     fn set(&mut self, control: usize, value: f64) {
+        let before = self.controls.get(PLAYS.min(control));
         self.controls.set(control, value);
+        // A shape set by hand is taken up at once, and holds until a tune's next syllable.
+        if control < PLACES {
+            self.mouth[control] = self.controls.get(control);
+        }
+        // Another tune, or none, starts from the top with the mouth as the controls have it.
+        if control == PLAYS && self.controls.get(PLAYS) != before {
+            if let Some(note) = self.sung.take() {
+                self.voice.note_off(note);
+            }
+            (self.next, self.left) = (0, 0.0);
+            self.mouth = std::array::from_fn(|i| self.controls.get(i));
+        }
         let theirs = match control {
             EFFORT => voice::EFFORT,
             VIBRATO => voice::VIBRATO,
@@ -164,10 +263,11 @@ impl Instrument for Tract {
     }
 
     fn advance(&mut self) -> f64 {
+        self.sing();
         if self.clock == 0 {
             let glide = 1.0 - (-32.0 / (0.03 * self.sample_rate)).exp();
             for (i, area) in self.areas.iter_mut().enumerate() {
-                *area += (self.controls.get(i) - *area) * glide;
+                *area += (self.mouth[i] - *area) * glide;
             }
             let sections = Tube::sections(self.controls.get(LENGTH), self.sample_rate);
             self.tube.shape(&self.areas, sections);

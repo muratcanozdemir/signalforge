@@ -178,6 +178,27 @@ try {
         const area = await run(`Number(${root}.querySelector('input[data-control="0"]').value)`);
         assert(area > 6, `${page} #${i}: the drag gave ${area}`);
         console.log(`${page} #${i}: the tube drags`);
+
+        // The vowel must change while a note is held: by number, and by a second finger.
+        const first = `Number(${root}.querySelector('input[data-control="0"]').value)`;
+        await key("keyDown", "a");
+        await call("Input.dispatchKeyEvent", { type: "keyDown", key: "1", code: "Digit1" });
+        await call("Input.dispatchKeyEvent", { type: "keyUp", key: "1", code: "Digit1" });
+        assert.equal(await run(first), 2, `${page} #${i}: 1 did not pick the first vowel`);
+        await key("keyUp", "a");
+        const [held, other] = await run(`(() => {
+          const places = [${root}.querySelector(".keys button"), ${root}.querySelector("button[data-shape^='1.5']")];
+          places[1].scrollIntoView({ block: "center" });
+          return places.map((e) => {
+            const { left, top, width, height } = e.getBoundingClientRect();
+            return { x: left + width / 2, y: top + height / 2 };
+          });
+        })()`);
+        await call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...held, id: 1 }] });
+        await call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...held, id: 1 }, { ...other, id: 2 }] });
+        await until(`a second finger on ${page} #${i}`, () => run(`${first} === 1.5`), 5000);
+        await call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        console.log(`${page} #${i}: the vowel changes under a held note`);
       }
 
       // A speaker of one's own: a small WAV file, made here and handed to the file input.

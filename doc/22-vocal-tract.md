@@ -25,6 +25,13 @@ vowel is.
 <label>Breath <input type="range" data-control="11" min="0" max="1" step="0.05" value="0.15"> <output></output></label>
 <label>Volume <input type="range" data-control="12" min="0" max="1" step="0.05" value="0.6"> <output></output></label>
 </p>
+<p>
+<label>Sings <select class="plays" data-control="13">
+<option value="0">your keys only</option>
+<option value="1">Daisy Bell</option>
+<option value="2">the five vowels</option>
+</select></label>
+</p>
 <details>
 <summary>Areas of the tube, in cm², from the folds to the lips</summary>
 <p>
@@ -41,7 +48,11 @@ vowel is.
 </div>
 
 Hold a key, then drag the tube. The five buttons jump to shapes that sound roughly like each
-vowel.
+vowel, and so do the number keys **1** to **5**, which work while a note is held.
+
+**Sings** lets the tube sing by itself, a vowel to each syllable: the opening of Harry Dacre's
+*Daisy Bell* (1892), or the five vowels up and down a chord. A shape you set meanwhile lasts until
+the next syllable. The other controls work throughout.
 
 ## Compare
 
