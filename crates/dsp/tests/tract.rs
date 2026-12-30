@@ -1,3 +1,5 @@
+use std::f64::consts::TAU;
+
 use dsp::fft::fft;
 use dsp::instrument::Instrument;
 use dsp::tract::{PLACES, PLAYS, SHAPES, Tract, Tube};
@@ -45,10 +47,10 @@ fn each_shape_sounds_its_vowel() {
     assert!(oo.0 < 450.0 && oo.1 < 1100.0, "oo {oo:?}");
 }
 
-/// The three middle vowels are near enough to run together unless each is close to its own.
+/// Vowels run together unless each is close to its own.
 #[test]
-fn the_middle_vowels_keep_apart() {
-    for v in 1..4 {
+fn the_vowels_keep_apart() {
+    for v in 0..5 {
         let found = resonances(&SHAPES[v]);
         for (found, wanted) in found.iter().zip(&VOWELS[v][..2]) {
             assert!(
@@ -56,6 +58,33 @@ fn the_middle_vowels_keep_apart() {
                 "{v}, {wanted}: {found}"
             );
         }
+    }
+}
+
+/// The peaks can be in the right places and the vowels still all sound alike, if the top of the
+/// spectrum is as loud as the bottom.
+#[test]
+fn the_top_stays_well_under_the_vowel() {
+    for (v, shape) in SHAPES.iter().enumerate() {
+        let mut tract = Tract::new(RATE);
+        for (i, area) in shape.iter().enumerate() {
+            tract.set(i, *area);
+        }
+        tract.note_on(43, 0.8);
+        for _ in 0..N {
+            tract.advance();
+        }
+        let mut re: Vec<f64> = (0..N)
+            .map(|i| tract.advance() * (0.5 - 0.5 * (TAU * i as f64 / N as f64).cos()))
+            .collect();
+        let mut im = vec![0.0; N];
+        fft(&mut re, &mut im);
+        let loudest = |from: f64, to: f64| {
+            let bin = |hz: f64| (hz / RATE * N as f64) as usize;
+            (bin(from)..bin(to)).fold(0.0_f64, |m, k| m.max(re[k].hypot(im[k])))
+        };
+        let under = 20.0 * (loudest(50.0, 1500.0) / loudest(3500.0, 10_000.0)).log10();
+        assert!(under > 18.0, "{v}: {under} dB");
     }
 }
 

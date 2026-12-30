@@ -2,6 +2,8 @@
 //! ways along it and are partly turned back wherever its width changes. Its resonances are not
 //! set anywhere: they follow from its shape.
 
+use std::f64::consts::TAU;
+
 use crate::instrument::{Controls, Instrument};
 use crate::voice::{self, Voice};
 
@@ -18,15 +20,14 @@ pub const VOLUME: usize = 12;
 /// What it sings by itself, numbered from 1. 0 leaves it to the keys.
 pub const PLAYS: usize = 13;
 
-/// Areas that give roughly each vowel, in the order "ee", "eh", "ah", "aw", "oo". "eh", "ah" and
-/// "aw" are fitted to the resonances in [`voice::VOWELS`]; "ee" and "oo" were chosen by ear.
-/// None is measured from anybody's throat.
+/// Areas that give roughly each vowel, in the order "ee", "eh", "ah", "aw", "oo", fitted to the
+/// resonances in [`voice::VOWELS`]. None is measured from anybody's throat.
 pub const SHAPES: [[f64; PLACES]; 5] = [
-    [2.0, 5.0, 7.0, 5.0, 1.5, 0.5, 0.6, 2.0],
+    [1.1, 2.3, 8.0, 5.2, 1.3, 0.5, 0.5, 3.7],
     [1.2, 1.9, 4.6, 5.5, 3.1, 2.5, 4.2, 4.8],
     [1.8, 0.5, 0.3, 1.7, 4.0, 7.8, 7.4, 5.4],
     [2.0, 0.3, 0.3, 0.9, 2.3, 7.2, 4.0, 1.0],
-    [1.5, 4.0, 4.0, 1.0, 0.6, 3.5, 5.0, 0.7],
+    [4.5, 2.1, 6.9, 1.0, 0.4, 2.5, 6.0, 0.4],
 ];
 
 /// A syllable: its note, the vowel in [`SHAPES`] and its length in beats.
@@ -86,6 +87,8 @@ const KEPT: f64 = 0.999;
 /// How much the folds and the lips turn back.
 const FOLDS: f64 = 0.97;
 const LIPS: f64 = 0.9;
+/// Above this, in Hz, the soft walls of a real throat soak up more and more of the sound.
+const SOFT: f64 = 3000.0;
 
 // ANCHOR: tube
 /// A tube of equal sections, each as long as sound travels in one sample.
@@ -139,7 +142,10 @@ impl Tube {
         }
         self.out[n - 1] = going;
         self.back[n - 1] = returned;
-        arriving + returned
+        // What leaves is the flow through the lips: what arrives, less what goes back. The
+        // singers' buzz already counts how lips radiate a flow, so the pressure here, which
+        // counts it again, would make every vowel a thin "ee".
+        arriving - returned
     }
 }
 // ANCHOR_END: tube
@@ -162,6 +168,9 @@ pub struct Tract {
     controls: Controls<14>,
     voice: Voice,
     tube: Tube,
+    /// What has got past the soft walls, and how much of the new each sample adds to it.
+    soft: f64,
+    take: f64,
     /// The areas now: they glide to where the controls put them.
     areas: [f64; PLACES],
     /// Where they are gliding to: the controls' areas, or the vowel a tune is on.
@@ -197,6 +206,8 @@ impl Tract {
             ]),
             voice: Voice::new(sample_rate),
             tube: Tube::default(),
+            soft: 0.0,
+            take: 1.0 - (-TAU * SOFT / sample_rate).exp(),
             areas: ah,
             mouth: ah,
             next: 0,
@@ -275,6 +286,7 @@ impl Instrument for Tract {
         }
         self.clock = (self.clock + 1) % 32;
         let buzz = self.voice.buzz();
-        0.35 * self.controls.get(VOLUME) * self.tube.advance(buzz)
+        self.soft += self.take * (self.tube.advance(buzz) - self.soft);
+        0.035 * self.controls.get(VOLUME) * self.soft
     }
 }

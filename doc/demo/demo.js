@@ -268,11 +268,99 @@ function vowelPad(root) {
 }
 
 /**
+ * A faint side view of a head, facing right, with the tube bent to where it lies in one: up the
+ * throat from the vocal folds, then along the mouth to the lips. The back of the throat and the
+ * roof of the mouth stay put, and the tongue moves towards them where the tube is narrow. It is
+ * a sketch to find one's way by, not anybody's anatomy.
+ */
+function mouthPicture(root, places) {
+  const c = canvas(root, "Where the tube lies in the head: the shaded part is air, narrow where the tongue is near");
+  const element = c.canvas;
+  [element.height, element.className] = [420, "mouth"];
+  // The fixed wall: straight up the throat, a quarter turn, straight along the roof of the mouth.
+  const [throat, turn, roof] = [180, 55 * Math.PI, 180];
+  const length = throat + turn + roof;
+  // A point on that wall, and the direction from it across the airway.
+  const wall = (s) => {
+    if (s < throat) return [230, 390 - s, 1, 0];
+    if (s > throat + turn) return [340 + s - throat - turn, 100, 0, 1];
+    const angle = Math.PI + (s - throat) / 110;
+    return [340 + 110 * Math.cos(angle), 210 + 110 * Math.sin(angle), -Math.cos(angle), -Math.sin(angle)];
+  };
+  // How far across the air reaches, with areas between the places as the program takes them.
+  const width = (s) => {
+    const at = (s / length) * (places.length - 1);
+    const below = Math.min(places.length - 2, Math.floor(at));
+    const [a, b] = [places[below], places[below + 1]].map((p) => Number(p.value));
+    return 90 * Math.sqrt((a + (at - below) * (b - a)) / Number(places[0].max));
+  };
+  const point = (s, across) => {
+    const [x, y, dx, dy] = wall(s);
+    return [x + dx * across, y + dy * across];
+  };
+  const path = (points) => {
+    c.beginPath();
+    points.forEach(([x, y], i) => c[i ? "lineTo" : "moveTo"](x, y));
+  };
+  const draw = () => {
+    c.clearRect(0, 0, element.width, element.height);
+    c.strokeStyle = c.fillStyle = getComputedStyle(root).color;
+    const steps = [...Array(101).keys()].map((i) => (i / 100) * length);
+    const fixed = steps.map((s) => point(s, 0));
+    const tongue = steps.map((s) => point(s, width(s)));
+    const lip = tongue.at(-1)[1];
+    // The head: forehead, nose and upper lip, then lower lip, chin and neck, and the nape.
+    c.globalAlpha = 0.3;
+    c.lineWidth = 3;
+    path([[470, 4], [505, 30], [575, 66], [530, 78], [536, 92], fixed.at(-1)]);
+    c.stroke();
+    path([tongue.at(-1), [538, lip + 14], [522, lip + 30], [530, 275], [505, 298], [390, 320], [360, 416]]);
+    c.stroke();
+    path([[190, 416], [190, 250], [140, 180], [135, 90], [180, 4]]);
+    c.stroke();
+    // The tongue, and the teeth it works against.
+    c.globalAlpha = 0.12;
+    path([...tongue, [505, 280], [360, 305], [300, 390]]);
+    c.fill();
+    c.globalAlpha = 0.35;
+    c.fillRect(505, 100, 9, 16);
+    c.fillRect(505, lip - 16, 9, 16);
+    // The air.
+    c.globalAlpha = 0.28;
+    path([...fixed, ...tongue.toReversed()]);
+    c.fill();
+    c.globalAlpha = 0.8;
+    path(fixed);
+    c.stroke();
+    path(tongue);
+    c.stroke();
+    // The eight places, numbered as the sliders are.
+    c.font = "18px sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    places.forEach((_, i) => {
+      const s = (i / (places.length - 1)) * length;
+      c.fillText(i + 1, ...point(s, -16));
+    });
+    c.globalAlpha = 0.6;
+    c.fillText("roof of the mouth", 390, 62);
+    c.fillText("tongue", 390, 250);
+    c.fillText("lips", 580, 112);
+    c.fillText("throat", 120, 290);
+    c.fillText("vocal folds", 265, 408);
+    c.globalAlpha = 1;
+  };
+  for (const p of places) p.addEventListener("input", draw);
+  draw();
+}
+
+/**
  * The tube seen from the side, folds on the left and lips on the right. Drag up or down anywhere
  * to widen or narrow it there. Controls 0 to 7 are its areas at eight places.
  */
 function tubePad(root) {
   const places = [...Array(8).keys()].map((n) => root.querySelector(`input[data-control="${n}"]`));
+  mouthPicture(root, places);
   const c = canvas(root, "The tube, from the folds (left) to the lips (right): drag to reshape it");
   const element = c.canvas;
   element.height = 240;
@@ -309,7 +397,8 @@ function tubePad(root) {
   for (const p of places) p.addEventListener("input", draw);
   const shapes = [...root.querySelectorAll("button[data-shape]")];
   const take = (button) =>
-    button.dataset.shape.split(",").forEach((area, i) => {
+    // As numbers: a slider given " 2.3", space and all, goes to its middle instead.
+    button.dataset.shape.split(",").map(Number).forEach((area, i) => {
       places[i].value = area;
       places[i].dispatchEvent(new Event("input"));
     });

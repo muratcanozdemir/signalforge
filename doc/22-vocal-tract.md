@@ -12,11 +12,11 @@ vowel is.
 <div class="synth" data-instrument="tract">
 <button type="button" class="start">Start sound</button>
 <p>Shapes:
-<button type="button" data-shape="2.0, 5.0, 7.0, 5.0, 1.5, 0.5, 0.6, 2.0">ee</button>
+<button type="button" data-shape="1.1, 2.3, 8.0, 5.2, 1.3, 0.5, 0.5, 3.7">ee</button>
 <button type="button" data-shape="1.2, 1.9, 4.6, 5.5, 3.1, 2.5, 4.2, 4.8">eh</button>
 <button type="button" data-shape="1.8, 0.5, 0.3, 1.7, 4.0, 7.8, 7.4, 5.4">ah</button>
 <button type="button" data-shape="2.0, 0.3, 0.3, 0.9, 2.3, 7.2, 4.0, 1.0">aw</button>
-<button type="button" data-shape="1.5, 4.0, 4.0, 1.0, 0.6, 3.5, 5.0, 0.7">oo</button>
+<button type="button" data-shape="4.5, 2.1, 6.9, 1.0, 0.4, 2.5, 6.0, 0.4">oo</button>
 </p>
 <p>
 <label>Length <input type="range" data-control="8" min="13" max="20" step="0.5" value="17.5"> <output></output> cm</label>
@@ -46,6 +46,9 @@ vowel is.
 </p>
 </details>
 </div>
+
+The picture above the tube is the same shape, bent to where it lies in a head: the shaded part is
+air, narrow where the tongue comes close and wide where it falls away.
 
 Hold a key, then drag the tube. The five buttons jump to shapes that sound roughly like each
 vowel, and so do the number keys **1** to **5**, which work while a note is held. With **Hold
@@ -85,6 +88,11 @@ $f + r(f - b)$ onwards and $b + r(f - b)$ back. That takes one multiplication fo
 At the folds the tube is nearly closed, and returning waves turn round there. At the lips it
 opens to the room: low frequencies turn back upside down, and high ones mostly get out.
 
+What is heard is the flow through the lips, $f - b$ there. The singers' buzz is the *change* in
+the flow from the folds, which already counts what lips do on the way out to the room. Count it
+twice and the high frequencies drown the first two resonances, so that every vowel sounds like a
+thin "ee". A last gentle roll-off above 3 kHz stands for the soft walls of a real throat.
+
 ```rust,ignore
 {{#include ../crates/dsp/src/tract.rs:tube}}
 ```
@@ -103,9 +111,10 @@ which can be read as a tube like this one, and sends that instead of the sound.
 ## What is simpler than the real thing
 
 The tube is straight and has no nose, tongue tip or teeth, so it makes vowels only. Its walls are
-rigid. The areas are set at eight places. They were fitted or chosen for the sound, not
-measured from a person. Length changes in steps of one section. The folds are not affected by the waves that
-come back to them, as real ones are a little.
+rigid, and one filter stands in for what they soak up. The areas are set at eight places. They
+were fitted to the vowels' resonances, not measured from a person. Length changes in steps of one
+section. The folds are not affected by the waves that come back to them, as real ones are a
+little.
 
 ## Exercises
 
