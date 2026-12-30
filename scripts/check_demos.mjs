@@ -199,6 +199,27 @@ try {
         await until(`a second finger on ${page} #${i}`, () => run(`${first} === 1.5`), 5000);
         await call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
         console.log(`${page} #${i}: the vowel changes under a held note`);
+
+        // With "Hold note" one finger is enough: the note goes on while a vowel is tapped.
+        const peak = `Number(${root}.dataset.peak)`;
+        await run(`${root}.querySelector("input.hold").click()`);
+        const tapKey = async () => {
+          await run(`${root}.querySelector(".keys button").scrollIntoView({ block: "center" })`);
+          const at = await run(`(() => {
+            const { left, top, width, height } = ${root}.querySelector(".keys button").getBoundingClientRect();
+            return { x: left + width / 2, y: top + height / 2 };
+          })()`);
+          await call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+          await call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        };
+        await tapKey();
+        await run(`${root}.querySelector("button[data-shape^='2.0']").click()`);
+        await sleep(1000);
+        assert(Number(await run(peak)) > 0.02, `${page} #${i}: the held note stopped`);
+        await tapKey();
+        await until(`the held note to stop on ${page} #${i}`, () => run(`${peak} < 0.005`));
+        await run(`${root}.querySelector("input.hold").click()`);
+        console.log(`${page} #${i}: a note holds and lets go`);
       }
 
       // A speaker of one's own: a small WAV file, made here and handed to the file input.

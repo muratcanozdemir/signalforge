@@ -124,6 +124,12 @@ function keyboard(root, audio, first) {
     audio.send("note_off", note);
     buttons.get(note).classList.remove("down");
   };
+  // While ticked, a key pressed stays down until it or another is pressed.
+  const hold = root.querySelector("input.hold");
+  const release = () => {
+    for (const [note, key] of buttons) if (key.classList.contains("down")) up(note);
+  };
+  hold?.addEventListener("change", release);
   for (let note = first; note <= first + 36; note++) {
     const key = document.createElement("button");
     key.type = "button";
@@ -131,11 +137,16 @@ function keyboard(root, audio, first) {
     key.setAttribute("aria-label", `note ${note}`);
     key.addEventListener("pointerdown", (event) => {
       const box = key.getBoundingClientRect();
+      if (hold?.checked) {
+        const was = key.classList.contains("down");
+        release();
+        if (was) return;
+      }
       // Lower on the key is harder, so that velocity can be played with a mouse.
       down(note, 0.25 + 0.75 * Math.min(1, Math.max(0, (event.clientY - box.top) / box.height)));
       key.setPointerCapture(event.pointerId);
     });
-    for (const type of ["pointerup", "pointercancel"]) key.addEventListener(type, () => up(note));
+    for (const type of ["pointerup", "pointercancel"]) key.addEventListener(type, () => hold?.checked || up(note));
     buttons.set(note, key);
     board.append(key);
   }
@@ -150,7 +161,7 @@ function keyboard(root, audio, first) {
     "keydown",
     (event) => {
       const index = KEYS.indexOf(event.key.toLowerCase());
-      const typing = event.target.closest?.("input:not([type=range]), textarea, select");
+      const typing = event.target.closest?.("input:not([type=range], [type=checkbox]), textarea, select");
       if (keyboards.active !== root || index < 0 || typing || event.ctrlKey || event.metaKey || event.altKey) return;
       event.preventDefault();
       event.stopPropagation();
@@ -312,6 +323,17 @@ function tubePad(root) {
     const button = shapes[Number(event.key) - 1];
     if (button && !event.ctrlKey && !event.metaKey && !event.altKey) take(button);
   });
+  // Beside the keys, so that a phone shows both, with a way to keep a note going with no finger
+  // on it.
+  const row = shapes[0].parentElement;
+  row.className = "shapes";
+  const hold = document.createElement("label");
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.className = "hold";
+  hold.append(box, " Hold note");
+  row.append(hold);
+  root.append(row);
   draw();
 }
 
