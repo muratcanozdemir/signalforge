@@ -21,3 +21,5 @@
 .synth table.drums td:first-child { text-align: left; white-space: nowrap; }
 .synth table.drums td:nth-child(4n + 2) { border-left: 2px solid var(--table-border-color); }
 .synth fieldset { border: 1px solid var(--table-border-color); margin: 0 0 0.5em; min-width: 0; }
+.synth .shapes button { min-width: 3em; min-height: 2.75em; touch-action: manipulation; }
+.synth .shapes label { margin: 0 0 0 0.5em; }

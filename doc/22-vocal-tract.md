@@ -48,7 +48,9 @@ vowel is.
 </div>
 
 Hold a key, then drag the tube. The five buttons jump to shapes that sound roughly like each
-vowel, and so do the number keys **1** to **5**, which work while a note is held.
+vowel, and so do the number keys **1** to **5**, which work while a note is held. With **Hold
+note** ticked a key stays down until it or another is pressed, which leaves a finger free for the
+vowels.
 
 **Sings** lets the tube sing by itself, a vowel to each syllable: the opening of Harry Dacre's
 *Daisy Bell* (1892), or the five vowels up and down a chord. A shape you set meanwhile lasts until
