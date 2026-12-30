@@ -23,6 +23,12 @@
 - [19. High-gain head](19-high-gain.md)
 - [20. Solid-state clean combo](20-jazz-chorus.md)
 
+# Voices
+
+- [21. Singing voice](21-singing-voice.md)
+- [22. Vocal tract](22-vocal-tract.md)
+- [23. Vocoder](23-vocoder.md)
+
 # Put them together
 
 - [13. Signal chain](13-signal-chain.md)

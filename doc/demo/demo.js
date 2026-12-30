@@ -202,9 +202,108 @@ const instruments = {
   "jcm800-bench": { kind: 21, top: 8000, first: 40, bench: () => [], preset: [[2, 4]] },
   jc120: { kind: 22, top: 8000, first: 40 },
   "jc120-bench": { kind: 22, top: 8000, first: 40, bench: () => [], preset: [[2, 4], [19, 0]] },
+  voice: { kind: 23, top: 4000, first: 43, pad: vowelPad },
+  talkbox: { kind: 23, top: 4000, first: 40, pad: vowelPad, preset: [[8, 1]] },
+  tract: { kind: 24, top: 4000, first: 43, pad: tubePad },
+  vocoder: { kind: 25, top: 8000, first: 36 },
   chain: { kind: 16, top: 8000, first: 40 },
   drums: { kind: 7, top: 16000, bench: () => [], grid: drumGrid },
 };
+
+// First and second formant of each vowel, as in crates/dsp/src/voice.rs.
+const VOWELS = { ee: [270, 2290], eh: [530, 1840], ah: [730, 1090], aw: [570, 840], oo: [300, 870] };
+
+/**
+ * A vowel chart to drag on: the second formant runs from high on the left to low on the right,
+ * and the first from low at the top to high at the bottom. That puts the vowels roughly where
+ * the tongue is for each, seen from the side.
+ */
+function vowelPad(root) {
+  const [f1, f2] = [0, 1].map((n) => root.querySelector(`input[data-control="${n}"]`));
+  const c = canvas(root, "Vowel pad: drag to change the vowel");
+  const element = c.canvas;
+  element.height = 320;
+  element.className = "pad";
+  // 0 to 1 across and down, on logarithmic scales, from each formant's range.
+  const along = (input, hz) => Math.log(hz / input.min) / Math.log(input.max / input.min);
+  const at = (input, place) => input.min * (input.max / input.min) ** Math.min(1, Math.max(0, place));
+  const spot = (a, b) => [(1 - along(f2, b)) * element.width, along(f1, a) * element.height];
+  const draw = () => {
+    c.clearRect(0, 0, element.width, element.height);
+    c.fillStyle = c.strokeStyle = getComputedStyle(root).color;
+    c.font = "24px sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    for (const [name, [a, b]] of Object.entries(VOWELS)) c.fillText(name, ...spot(a, b));
+    c.beginPath();
+    c.arc(...spot(f1.value, f2.value), 22, 0, 2 * Math.PI);
+    c.stroke();
+  };
+  const move = (event) => {
+    const box = element.getBoundingClientRect();
+    f1.value = Math.round(at(f1, (event.clientY - box.top) / box.height));
+    f2.value = Math.round(at(f2, 1 - (event.clientX - box.left) / box.width));
+    for (const input of [f1, f2]) input.dispatchEvent(new Event("input"));
+  };
+  element.addEventListener("pointerdown", (event) => {
+    element.setPointerCapture(event.pointerId);
+    move(event);
+  });
+  element.addEventListener("pointermove", (event) => element.hasPointerCapture(event.pointerId) && move(event));
+  for (const input of [f1, f2]) input.addEventListener("input", draw);
+  draw();
+}
+
+/**
+ * The tube seen from the side, folds on the left and lips on the right. Drag up or down anywhere
+ * to widen or narrow it there. Controls 0 to 7 are its areas at eight places.
+ */
+function tubePad(root) {
+  const places = [...Array(8).keys()].map((n) => root.querySelector(`input[data-control="${n}"]`));
+  const c = canvas(root, "The tube, from the folds (left) to the lips (right): drag to reshape it");
+  const element = c.canvas;
+  element.height = 240;
+  element.className = "tube";
+  const middle = element.height / 2;
+  const widest = Math.sqrt(Number(places[0].max));
+  const x = (i) => ((i + 0.5) / places.length) * element.width;
+  // Height goes as the width of a round tube does: the square root of its area.
+  const half = (input) => (Math.sqrt(input.value) / widest) * (middle - 4);
+  const draw = () => {
+    c.clearRect(0, 0, element.width, element.height);
+    c.strokeStyle = c.fillStyle = getComputedStyle(root).color;
+    c.lineWidth = 3;
+    for (const side of [-1, 1]) {
+      c.beginPath();
+      places.forEach((p, i) => c[i ? "lineTo" : "moveTo"](x(i), middle + side * half(p)));
+      c.stroke();
+      places.forEach((p, i) => c.fillRect(x(i) - 6, middle + side * half(p) - 6, 12, 12));
+    }
+  };
+  const move = (event) => {
+    const box = element.getBoundingClientRect();
+    const i = Math.floor(((event.clientX - box.left) / box.width) * places.length);
+    const place = places[Math.min(places.length - 1, Math.max(0, i))];
+    const off = Math.abs((event.clientY - box.top) / box.height - 0.5) * element.height;
+    place.value = ((off / (middle - 4)) * widest) ** 2;
+    place.dispatchEvent(new Event("input"));
+  };
+  element.addEventListener("pointerdown", (event) => {
+    element.setPointerCapture(event.pointerId);
+    move(event);
+  });
+  element.addEventListener("pointermove", (event) => element.hasPointerCapture(event.pointerId) && move(event));
+  for (const p of places) p.addEventListener("input", draw);
+  for (const button of root.querySelectorAll("button[data-shape]")) {
+    button.addEventListener("click", () => {
+      button.dataset.shape.split(",").forEach((area, i) => {
+        places[i].value = area;
+        places[i].dispatchEvent(new Event("input"));
+      });
+    });
+  }
+  draw();
+}
 
 /** Where the Bessel functions say each line of the two-operator tone should be. */
 function fmLines(value, { maths }) {
@@ -373,7 +472,7 @@ function playButton(root) {
   show();
 }
 
-function setUp(root, audio, { top, first, bench, grid, preset = [] }) {
+function setUp(root, audio, { top, first, bench, grid, pad, preset = [] }) {
   const inputs = [...root.querySelectorAll("[data-control]")];
   const apply = (input) => audio.send("set_control", Number(input.dataset.control), Number(input.value));
   sliders(root, apply);
@@ -386,6 +485,7 @@ function setUp(root, audio, { top, first, bench, grid, preset = [] }) {
   loadImpulse(root, audio);
   playButton(root);
   grid?.(root, audio);
+  pad?.(root);
   if (!bench) {
     keyboard(root, audio, first);
     plot(root, audio, top, () => []);

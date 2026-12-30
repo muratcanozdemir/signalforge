@@ -1,0 +1,58 @@
+use dsp::fft::fft;
+use dsp::instrument::Instrument;
+use dsp::tract::{PLACES, SHAPES, Tract, Tube};
+
+const RATE: f64 = 48_000.0;
+const N: usize = 1 << 15;
+
+/// The frequencies of the peaks in the answer to a click, lowest first.
+fn resonances(areas: &[f64; PLACES]) -> Vec<f64> {
+    let mut tube = Tube::default();
+    tube.shape(areas, Tube::sections(17.5, RATE));
+    let mut re: Vec<f64> = (0..N)
+        .map(|i| tube.advance(f64::from(u8::from(i == 0))))
+        .collect();
+    let mut im = vec![0.0; N];
+    fft(&mut re, &mut im);
+    let s: Vec<f64> = (0..N / 2).map(|k| re[k].hypot(im[k])).collect();
+    (2..(5000.0 / RATE * N as f64) as usize)
+        .filter(|&k| s[k] > s[k - 1] && s[k] >= s[k + 1])
+        .map(|k| k as f64 * RATE / N as f64)
+        .collect()
+}
+
+#[test]
+fn a_uniform_tube_resonates_at_odd_quarter_waves() {
+    assert_eq!(Tube::sections(17.5, RATE), 24);
+    let found = resonances(&[3.0; PLACES]);
+    for (found, wanted) in found.iter().zip([500.0, 1500.0, 2500.0]) {
+        assert!((found / wanted - 1.0).abs() < 0.03, "{wanted}: {found}");
+    }
+}
+
+#[test]
+fn each_shape_sounds_its_vowel() {
+    let all = SHAPES.map(|shape| resonances(&shape));
+    for found in &all {
+        println!("{:?}", &found[..3]);
+    }
+    let [ee, eh, ah, aw, oo] = all.map(|r| (r[0], r[1]));
+    assert!(ee.0 < 400.0 && ee.1 > 1800.0, "ee {ee:?}");
+    assert!((400.0..650.0).contains(&eh.0) && eh.1 > 1500.0, "eh {eh:?}");
+    assert!(ah.0 > 600.0 && (900.0..1400.0).contains(&ah.1), "ah {ah:?}");
+    assert!((450.0..750.0).contains(&aw.0) && aw.1 < 1100.0, "aw {aw:?}");
+    assert!(oo.0 < 450.0 && oo.1 < 1100.0, "oo {oo:?}");
+}
+
+#[test]
+fn it_sings_and_falls_silent() {
+    let mut tract = Tract::new(RATE);
+    let loud = |t: &mut Tract| (0..9600).fold(0.0_f64, |m, _| m.max(t.advance().abs()));
+    tract.note_on(48, 0.8);
+    let singing = loud(&mut tract);
+    assert!(singing > 0.05 && singing < 1.0, "{singing}");
+    tract.note_off(48);
+    loud(&mut tract);
+    loud(&mut tract);
+    assert!(loud(&mut tract) < 1e-3);
+}
