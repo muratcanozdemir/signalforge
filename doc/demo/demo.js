@@ -33,8 +33,10 @@ async function connect(kind) {
     processorOptions: { wasm, kind },
   });
   const analyser = new AnalyserNode(context, { fftSize: 8192, smoothingTimeConstant: 0.5 });
-  node.connect(analyser).connect(context.destination);
-  return { context, node, analyser, maths, send: (...message) => node.port.postMessage(message) };
+  // Ahead of the plots, so that they show what is heard.
+  const output = new GainNode(context);
+  node.connect(output).connect(analyser).connect(context.destination);
+  return { context, node, output, analyser, maths, send: (...message) => node.port.postMessage(message) };
 }
 
 function canvas(parent, label) {
@@ -499,7 +501,10 @@ function setUp(root, audio, { top, first, bench, grid, pad, preset = [] }) {
   stop.addEventListener("click", () => {
     on = !on;
     stop.textContent = on ? `Stop the ${noun}` : `Play the ${noun}`;
-    audio.send("set_control", 0, Number(on));
+    // A pattern has a switch of its own, and starts again from the top. A tone is muted on the
+    // way out: its instrument's controls belong to the sliders.
+    if (grid) audio.send("set_control", 0, Number(on));
+    else audio.output.gain.setTargetAtTime(Number(on), audio.context.currentTime, 0.005);
   });
   root.append(stop);
   const value = (control) => Number(root.querySelector(`input[data-control="${control}"]`).value);

@@ -124,6 +124,30 @@ try {
       if (playable) await key("keyUp", "a");
       console.log(`${page} #${i}: peak ${peak.toFixed(2)}`);
 
+      // A test tone's button must silence it whatever the sliders then do, and bring it back as it
+      // was.
+      const tone = `[...${root}.querySelectorAll("button")].find((b) => / the tone$/.test(b.textContent))`;
+      if (await run(`!!(${tone})`)) {
+        await sleep(1500);
+        const before = Number(await run(`${root}.dataset.peak`));
+        await run(`(${tone}).click()`);
+        await run(`for (const s of ${root}.querySelectorAll("input[type=range]")) {
+          s.dataset.was = s.value;
+          s.value = s.max;
+          s.dispatchEvent(new Event("input"));
+        }`);
+        await until(`silence from the stopped tone on ${page}`, () => run(`Number(${root}.dataset.peak) < 0.001`), 5000);
+        await run(`for (const s of ${root}.querySelectorAll("input[type=range]")) {
+          s.value = s.dataset.was;
+          s.dispatchEvent(new Event("input"));
+        }`);
+        await run(`(${tone}).click()`);
+        await sleep(2500);
+        const after = Number(await run(`${root}.dataset.peak`));
+        assert(Math.abs(after - before) < 0.3 * before, `${page} #${i}: the tone was ${before}, and came back at ${after}`);
+        console.log(`${page} #${i}: the tone stops and comes back`);
+      }
+
       // Dragging on a vowel pad must move the formants: its top right corner is "ee"'s side.
       if (await run(`!!${root}.querySelector("canvas.pad")`)) {
         const box = await run(`(() => {
