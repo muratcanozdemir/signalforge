@@ -296,14 +296,22 @@ function tubePad(root) {
   });
   element.addEventListener("pointermove", (event) => element.hasPointerCapture(event.pointerId) && move(event));
   for (const p of places) p.addEventListener("input", draw);
-  for (const button of root.querySelectorAll("button[data-shape]")) {
-    button.addEventListener("click", () => {
-      button.dataset.shape.split(",").forEach((area, i) => {
-        places[i].value = area;
-        places[i].dispatchEvent(new Event("input"));
-      });
+  const shapes = [...root.querySelectorAll("button[data-shape]")];
+  const take = (button) =>
+    button.dataset.shape.split(",").forEach((area, i) => {
+      places[i].value = area;
+      places[i].dispatchEvent(new Event("input"));
     });
+  for (const button of shapes) {
+    button.addEventListener("click", () => take(button));
+    // A second finger, with the first on a key, makes no click.
+    button.addEventListener("pointerdown", () => take(button));
   }
+  // A mouse holding a key cannot also press a button, so 1 to 5 do the same.
+  addEventListener("keydown", (event) => {
+    const button = shapes[Number(event.key) - 1];
+    if (button && !event.ctrlKey && !event.metaKey && !event.altKey) take(button);
+  });
   draw();
 }
 

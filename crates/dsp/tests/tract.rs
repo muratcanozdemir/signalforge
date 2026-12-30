@@ -1,6 +1,6 @@
 use dsp::fft::fft;
 use dsp::instrument::Instrument;
-use dsp::tract::{PLACES, SHAPES, Tract, Tube};
+use dsp::tract::{PLACES, PLAYS, SHAPES, Tract, Tube};
 
 const RATE: f64 = 48_000.0;
 const N: usize = 1 << 15;
@@ -55,4 +55,19 @@ fn it_sings_and_falls_silent() {
     loud(&mut tract);
     loud(&mut tract);
     assert!(loud(&mut tract) < 1e-3);
+}
+
+#[test]
+fn it_sings_by_itself_until_told_to_stop() {
+    let mut tract = Tract::new(RATE);
+    let loud = |t: &mut Tract| (0..9600).fold(0.0_f64, |m, _| m.max(t.advance().abs()));
+    for tune in [1.0, 2.0] {
+        tract.set(PLAYS, tune);
+        let singing = loud(&mut tract);
+        assert!(singing > 0.05 && singing < 1.0, "tune {tune}: {singing}");
+        tract.set(PLAYS, 0.0);
+        loud(&mut tract);
+        loud(&mut tract);
+        assert!(loud(&mut tract) < 1e-3, "tune {tune} did not stop");
+    }
 }
