@@ -18,13 +18,14 @@ pub const VOLUME: usize = 12;
 /// What it sings by itself, numbered from 1. 0 leaves it to the keys.
 pub const PLAYS: usize = 13;
 
-/// Areas that give roughly each vowel, in the order "ee", "eh", "ah", "aw", "oo". Chosen for the
-/// sound, not measured from anybody.
+/// Areas that give roughly each vowel, in the order "ee", "eh", "ah", "aw", "oo". "eh", "ah" and
+/// "aw" are fitted to the resonances in [`voice::VOWELS`]; "ee" and "oo" were chosen by ear.
+/// None is measured from anybody's throat.
 pub const SHAPES: [[f64; PLACES]; 5] = [
     [2.0, 5.0, 7.0, 5.0, 1.5, 0.5, 0.6, 2.0],
-    [1.0, 1.5, 3.0, 4.0, 3.0, 2.5, 3.5, 4.0],
-    [1.0, 0.5, 0.7, 1.5, 3.5, 6.0, 7.0, 5.0],
-    [1.0, 0.7, 0.6, 0.9, 3.5, 7.0, 5.0, 1.0],
+    [1.2, 1.9, 4.6, 5.5, 3.1, 2.5, 4.2, 4.8],
+    [1.8, 0.5, 0.3, 1.7, 4.0, 7.8, 7.4, 5.4],
+    [2.0, 0.3, 0.3, 0.9, 2.3, 7.2, 4.0, 1.0],
     [1.5, 4.0, 4.0, 1.0, 0.6, 3.5, 5.0, 0.7],
 ];
 
