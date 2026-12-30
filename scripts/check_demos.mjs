@@ -180,14 +180,21 @@ try {
         console.log(`${page} #${i}: the tube drags`);
 
         // The vowel must change while a note is held: by number, and by a second finger.
+        // A vowel's button must set all eight areas, not only the first.
+        const wrong = await run(`[...${root}.querySelectorAll("button[data-shape]")].filter((button) => {
+          button.click();
+          return button.dataset.shape.split(",").some((area, n) =>
+            Number(${root}.querySelector('input[data-control="' + n + '"]').value) !== Number(area));
+        }).map((button) => button.textContent)`);
+        assert.deepEqual(wrong, [], `${page} #${i}: these vowels did not take: ${wrong}`);
         const first = `Number(${root}.querySelector('input[data-control="0"]').value)`;
         await key("keyDown", "a");
         await call("Input.dispatchKeyEvent", { type: "keyDown", key: "1", code: "Digit1" });
         await call("Input.dispatchKeyEvent", { type: "keyUp", key: "1", code: "Digit1" });
-        assert.equal(await run(first), 2, `${page} #${i}: 1 did not pick the first vowel`);
+        assert.equal(await run(first), 1.1, `${page} #${i}: 1 did not pick the first vowel`);
         await key("keyUp", "a");
         const [held, other] = await run(`(() => {
-          const places = [${root}.querySelector(".keys button"), ${root}.querySelector("button[data-shape^='1.5']")];
+          const places = [${root}.querySelector(".keys button"), ${root}.querySelector("button[data-shape^='4.5']")];
           places[1].scrollIntoView({ block: "center" });
           return places.map((e) => {
             const { left, top, width, height } = e.getBoundingClientRect();
@@ -196,7 +203,7 @@ try {
         })()`);
         await call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...held, id: 1 }] });
         await call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...held, id: 1 }, { ...other, id: 2 }] });
-        await until(`a second finger on ${page} #${i}`, () => run(`${first} === 1.5`), 5000);
+        await until(`a second finger on ${page} #${i}`, () => run(`${first} === 4.5`), 5000);
         await call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
         console.log(`${page} #${i}: the vowel changes under a held note`);
 
