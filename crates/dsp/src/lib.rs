@@ -14,6 +14,7 @@ pub mod deluxe;
 pub mod drums;
 pub mod envelope;
 pub mod fft;
+pub mod flush;
 pub mod fm;
 pub mod fx;
 pub mod game;

@@ -1,5 +1,6 @@
 //! A two-pole filter with low-pass, band-pass and high-pass outputs, which can ring like a drum.
 
+use crate::flush::flush;
 use std::f64::consts::PI;
 
 #[derive(Clone, Copy, Default)]
@@ -24,9 +25,9 @@ impl Svf {
         let k = 1.0 / q;
         let high = (input - (k + g) * self.one - self.two) / (1.0 + g * (g + k));
         let band = g * high + self.one;
-        self.one = g * high + band;
+        self.one = flush(g * high + band);
         let low = g * band + self.two;
-        self.two = g * band + low;
+        self.two = flush(g * band + low);
         Outputs { low, band, high }
     }
     // ANCHOR_END: svf

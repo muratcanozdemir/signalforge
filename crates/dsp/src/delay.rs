@@ -1,5 +1,7 @@
 //! A delay line: a ring of past samples that can be read between two of them.
 
+use crate::flush::flush;
+
 pub struct Delay {
     ring: Vec<f64>,
     at: usize,
@@ -16,7 +18,7 @@ impl Delay {
 
     pub fn push(&mut self, sample: f64) {
         self.at = (self.at + 1) % self.ring.len();
-        self.ring[self.at] = sample;
+        self.ring[self.at] = flush(sample);
     }
 
     // ANCHOR: read

@@ -1,6 +1,7 @@
 //! A clean electric guitar: each string is two delay lines that feed themselves (Karplus and
 //! Strong), one for each plane it can swing in, listened to by a pickup at one place along it.
 
+use crate::flush::flush;
 use std::f64::consts::TAU;
 
 use crate::delay::Delay;
@@ -326,7 +327,7 @@ impl Instrument for Guitar {
                 if s.stiffness != 0.0 {
                     for held in &mut plane.stiff {
                         let y = s.stiffness * x + *held;
-                        *held = x - s.stiffness * y;
+                        *held = flush(x - s.stiffness * y);
                         x = y;
                     }
                 }
@@ -359,7 +360,7 @@ impl Instrument for Guitar {
         // ANCHOR: coil
         // The pickup's coil and the cable's capacitance ring together at a few kilohertz: much
         // of an electric guitar's voice. The tone control adds capacitance and lowers it.
-        self.steady += (sum - self.steady) * TAU * 15.0 / rate;
+        self.steady = flush(self.steady + (sum - self.steady) * TAU * 15.0 / rate);
         let hz = self.kind.coil_hz * 3.0_f64.powf(c.get(TONE));
         let voiced = self.pickup.advance(sum - self.steady, hz, 1.8, rate).low;
         // ANCHOR_END: coil

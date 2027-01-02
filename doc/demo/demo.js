@@ -111,6 +111,10 @@ function sliders(root, apply) {
   }
 }
 
+/** Whether a key press belongs to something being typed into, such as the book's search. */
+const typing = (event) =>
+  event.target.closest?.("input:not([type=range], [type=checkbox]), textarea, select");
+
 /** Three octaves of keys from `first`; the computer keys start an octave above it. */
 function keyboard(root, audio, first) {
   const board = document.createElement("div");
@@ -161,8 +165,7 @@ function keyboard(root, audio, first) {
     "keydown",
     (event) => {
       const index = KEYS.indexOf(event.key.toLowerCase());
-      const typing = event.target.closest?.("input:not([type=range], [type=checkbox]), textarea, select");
-      if (keyboards.active !== root || index < 0 || typing || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (keyboards.active !== root || index < 0 || typing(event) || event.ctrlKey || event.metaKey || event.altKey) return;
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat && !held.has(event.code)) {
@@ -410,7 +413,7 @@ function tubePad(root) {
   // A mouse holding a key cannot also press a button, so 1 to 5 do the same.
   addEventListener("keydown", (event) => {
     const button = shapes[Number(event.key) - 1];
-    if (button && !event.ctrlKey && !event.metaKey && !event.altKey) take(button);
+    if (button && !typing(event) && !event.ctrlKey && !event.metaKey && !event.altKey) take(button);
   });
   // Beside the keys, so that a phone shows both, with a way to keep a note going with no finger
   // on it.

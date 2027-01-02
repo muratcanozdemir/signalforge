@@ -170,7 +170,7 @@ pub const TWO_EL84: Pentode = Pentode {
     ..EL84
 };
 
-/// Three 6550 side by side, as one, with Koren's figures for one of them.
+/// Two 6550 side by side, as one, with Koren's figures for one of them.
 pub const TWO_6550: Pentode = Pentode {
     mu: 7.9,
     ex: 1.35,
@@ -179,6 +179,7 @@ pub const TWO_6550: Pentode = Pentode {
     kp: 60.0,
     kvb: 24.0,
 };
+/// Three of them.
 pub const THREE_6550: Pentode = Pentode {
     mu: 7.9,
     ex: 1.35,

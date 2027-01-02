@@ -2,6 +2,7 @@
 //! ways along it and are partly turned back wherever its width changes. Its resonances are not
 //! set anywhere: they follow from its shape.
 
+use crate::flush::flush;
 use std::f64::consts::TAU;
 
 use crate::instrument::{Controls, Instrument};
@@ -136,9 +137,9 @@ impl Tube {
             // At each junction some of both waves turns round and the rest goes through.
             let turn = self.turned[i] * (self.out[i] - self.back[i + 1]);
             let onward = self.out[i] + turn;
-            self.back[i] = KEPT * (self.back[i + 1] + turn);
+            self.back[i] = flush(KEPT * (self.back[i + 1] + turn));
             self.out[i] = going;
-            going = KEPT * onward;
+            going = flush(KEPT * onward);
         }
         self.out[n - 1] = going;
         self.back[n - 1] = returned;
@@ -286,7 +287,7 @@ impl Instrument for Tract {
         }
         self.clock = (self.clock + 1) % 32;
         let buzz = self.voice.buzz();
-        self.soft += self.take * (self.tube.advance(buzz) - self.soft);
+        self.soft = flush(self.soft + self.take * (self.tube.advance(buzz) - self.soft));
         0.035 * self.controls.get(VOLUME) * self.soft
     }
 }

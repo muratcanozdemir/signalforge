@@ -1,5 +1,6 @@
 //! A spring reverb tank: two springs, each a delay that smears pitches apart on every trip.
 
+use crate::flush::flush;
 use crate::svf::Svf;
 
 /// The springs run slower than the amp: they carry nothing above a few kilohertz.
@@ -46,13 +47,13 @@ impl Spring {
             let held = &mut section[self.turn];
             let (before_in, before_out) = *held;
             let out = DISPERSION * wave + before_in - DISPERSION * before_out;
-            *held = (wave, out);
+            *held = (wave, flush(out));
             wave = out;
         }
         self.turn = (self.turn + 1) % STRETCH;
         // It reflects and sets off again, a little weaker and duller.
-        self.low += 0.7 * (wave - self.low);
-        self.line[self.at] = input + self.keep * self.low;
+        self.low = flush(self.low + 0.7 * (wave - self.low));
+        self.line[self.at] = flush(input + self.keep * self.low);
         self.at = (self.at + 1) % self.line.len();
         wave
     }

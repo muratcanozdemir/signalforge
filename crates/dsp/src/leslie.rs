@@ -1,6 +1,7 @@
 //! A rotating speaker in the manner of the Leslie: a horn for the highs and a drum for the lows,
 //! each turning, heard by two microphones.
 
+use crate::flush::flush;
 use std::f64::consts::{PI, TAU};
 
 use crate::delay::Delay;
@@ -19,7 +20,7 @@ struct Rotor {
 
 impl Rotor {
     fn turn(&mut self, target: f64, inertia: f64, sample_rate: f64) {
-        self.speed += (target - self.speed) / (inertia * sample_rate);
+        self.speed = flush(self.speed + (target - self.speed) / (inertia * sample_rate));
         self.angle = (self.angle + self.speed / sample_rate).fract();
     }
 }
@@ -61,7 +62,8 @@ impl Leslie {
         self.horn.turn(horn_hz, 0.35, rate);
         self.drum.turn(drum_hz, 1.6, rate);
 
-        self.low += (input - self.low) * (1.0 - (-TAU * CROSSOVER / rate).exp());
+        let follow = 1.0 - (-TAU * CROSSOVER / rate).exp();
+        self.low = flush(self.low + (input - self.low) * follow);
         self.horn_line.push(input - self.low);
 
         // Two microphones, a quarter turn apart.

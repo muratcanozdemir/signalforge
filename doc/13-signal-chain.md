@@ -86,7 +86,7 @@ and something is done to what comes out. Here the pieces of the earlier pages st
 </div>
 
 Knobs an amp does not have do nothing: the small tweed has only volume and one tone control, here
-called treble; the valve bass amps have no presence, and the studio one no middle; on the solid-state head middle and presence are its two middle bands; the chime has no middle, and the blackface has neither middle nor presence. On the high-gain head volume is the preamp gain, and its master volume stays where its page starts it. The solid-state clean amp comes without its own chorus here. On the chime the last knob is "cut", which takes treble
+called treble; the valve bass amps have no presence, and the studio one no middle; on the solid-state head middle and presence are its two middle bands; the chime has no middle, and the blackface has neither middle nor presence. On the high-gain head volume is the preamp gain, and its master volume stays where its page starts it. The solid-state clean amp comes without its own chorus here. The blackface keeps its spring reverb where its page starts it, and has no tremolo. The solid-state head's boost is left where it starts too, with its three switches out, and its hi-mid starts below flat: set presence to 0.5 for flat. On the chime the last knob is "cut", which takes treble
 away.
 
 ## Four places to start

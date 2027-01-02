@@ -198,5 +198,5 @@ one.
 
 1. Put a 12AX7 in place of the 12AY7. How much sooner does it distort?
 2. The cathodyne's gain is just under 1 on each side. Why can it not be more?
-3. Raise `RECTIFIER_OHMS` and listen to a chord. What changes, and over what time?
+3. Raise `rectifier` in `DELUXE` and listen to a chord. What changes, and over what time?
 4. Why do the two output valves cancel each other's even harmonics?

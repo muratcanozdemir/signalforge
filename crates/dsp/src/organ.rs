@@ -1,5 +1,6 @@
 //! A drawbar organ in the manner of the Hammond: sines from spinning wheels, mixed by nine bars.
 
+use crate::flush::flush;
 use std::f64::consts::TAU;
 
 use crate::instrument::{Controls, Instrument, frequency};
@@ -138,7 +139,7 @@ impl Instrument for Organ {
         for (i, phase) in self.phases.iter_mut().enumerate() {
             let hz = frequency(LOWEST + i as u8);
             *phase = (*phase + hz / rate).fract();
-            self.gains[i] += (self.wanted[i] - self.gains[i]) * smooth;
+            self.gains[i] = flush(self.gains[i] + (self.wanted[i] - self.gains[i]) * smooth);
             if self.gains[i] > 1e-5 {
                 sum += self.gains[i] * (TAU * *phase).sin();
             }
@@ -146,7 +147,7 @@ impl Instrument for Organ {
         if self.controls.get(PERCUSSION) >= 0.5 {
             sum += self.percussion * (TAU * self.phases[self.percussion_wheel]).sin();
         }
-        self.percussion *= 0.001_f64.powf(1.0 / (0.6 * rate));
+        self.percussion = flush(self.percussion * 0.001_f64.powf(1.0 / (0.6 * rate)));
         let speed = self.controls.get(SPEED).round() as u8;
         let out = 0.12 * self.controls.get(VOLUME) * sum;
         self.leslie.advance(out, speed)

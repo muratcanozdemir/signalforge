@@ -91,7 +91,8 @@ amplifier overdriving, and no vibrato circuit.
 
 ## Exercises
 
-1. Which drawbar is not a harmonic of the 16′ pitch? Which are not harmonics of the 8′?
+1. Every drawbar is a harmonic of the 16′ pitch: which harmonic is each? Which two are not
+   harmonics of the 8′?
 2. Check the 2% above from the radius in `leslie.rs`, taking sound at 343 m/s.
 3. Why does the percussion sound only on the first key of a chord played smoothly?
 4. Add the leakage: let each wheel bleed a little into its neighbours. What changes?

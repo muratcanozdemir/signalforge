@@ -57,11 +57,10 @@ impl Piano {
     pub fn active_voices(&self) -> usize {
         self.voices.iter().filter(|v| v.amp.active()).count()
     }
-
-    // ANCHOR: voice
 }
 
 impl Instrument for Piano {
+    // ANCHOR: voice
     fn note_on(&mut self, note: u8, velocity: f64) {
         if !velocity.is_finite() || velocity <= 0.0 {
             return self.note_off(note);

@@ -2,6 +2,7 @@
 //! spring reverb with its own driver and recovery tubes, a tremolo, and two 6V6 output tubes with
 //! fixed bias. Values from the factory schematic.
 
+use crate::flush::flush;
 use std::f64::consts::TAU;
 
 use crate::circuit::{Circuit, GROUND};
@@ -318,7 +319,7 @@ impl Tremolo {
         // The lamp lights only near the top of each swing.
         let lamp = (((TAU * self.phase).sin() - 0.2) / 0.8).max(0.0);
         let seconds = if lamp > self.lit { 0.008 } else { 0.03 };
-        self.lit += (lamp - self.lit) * (step / seconds).min(1.0);
+        self.lit = flush(self.lit + (lamp - self.lit) * (step / seconds).min(1.0));
         let conductance = self.intensity * self.lit / 20_000.0;
         Some(1.0 / conductance.max(1e-9))
     }
