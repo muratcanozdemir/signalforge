@@ -1,5 +1,5 @@
 //! What the orchestra plays. The tunes are old and out of copyright, by Edvard Grieg, Modest
-//! Mussorgsky and Johann Pachelbel, and one is made up here; the arrangements were all made for
+//! Mussorgsky, Johann Pachelbel, Ludwig van Beethoven, Antonin Dvorak and Jacques Offenbach, and one is made up here; the arrangements were all made for
 //! these pages.
 //!
 //! A line is text: a note is its name and octave, `C#4`, and lasts one unit; `C#4:2` lasts two;
@@ -128,6 +128,37 @@ const CHORDS_A: &str = "r:2 [B3,D4,F#4] r r:2 [B3,D4,F#4] r | r:2 [C#4,F4,G#4] r
 const CHORDS_B: &str = "r:2 [A#3,C#4,F#4] r r:2 [A#3,C#4,F#4] r | r:2 [A#3,D4,F#4] r r:2 [A#3,C#4,F#4] r \
                         | r:2 [A#3,C#4,F#4] r r:2 [A#3,C#4,F#4] r | r:2 [A#3,D4,F#4] r r:2 [A#3,C#4,F#4] r |";
 const REST32: &str = "r:32";
+// The ending: three hard blows to a bar, then single ones, going between the home chord and the
+// one that leads to it. A player takes one or two notes of a chord, numbered from the bottom, so
+// that there are few enough notes for all of them to start together.
+const HAMMER_1: &str =
+    "B3 r B3 r B3 r r:2 | F#3 r F#3 r F#3 r r:2 | B3 r B3 r B3 r r:2 | F#3 r F#3 r F#3 r r:2 |";
+const BLOWS_1: &str = "B3:1 r:3 B3:1 r:3 | F#3:1 r:3 B3:1 r:3 | r:8 | B3:8 |";
+const HAMMER_2: &str =
+    "D4 r D4 r D4 r r:2 | A#3 r A#3 r A#3 r r:2 | D4 r D4 r D4 r r:2 | A#3 r A#3 r A#3 r r:2 |";
+const BLOWS_2: &str = "D4:1 r:3 D4:1 r:3 | A#3:1 r:3 D4:1 r:3 | r:8 | D4:8 |";
+const HAMMER_3: &str = "F#4 r F#4 r F#4 r r:2 | C#4 r C#4 r C#4 r r:2 | F#4 r F#4 r F#4 r r:2 | C#4 r C#4 r C#4 r r:2 |";
+const BLOWS_3: &str = "F#4:1 r:3 F#4:1 r:3 | C#4:1 r:3 F#4:1 r:3 | r:8 | F#4:8 |";
+const HAMMER_4: &str =
+    "B4 r B4 r B4 r r:2 | F#4 r F#4 r F#4 r r:2 | B4 r B4 r B4 r r:2 | F#4 r F#4 r F#4 r r:2 |";
+const BLOWS_4: &str = "B4:1 r:3 B4:1 r:3 | F#4:1 r:3 B4:1 r:3 | r:8 | B4:8 |";
+const HAMMER_12: &str = "[B3,D4] r [B3,D4] r [B3,D4] r r:2 | [F#3,A#3] r [F#3,A#3] r [F#3,A#3] r r:2 | [B3,D4] r [B3,D4] r [B3,D4] r r:2 | [F#3,A#3] r [F#3,A#3] r [F#3,A#3] r r:2 |";
+const BLOWS_12: &str =
+    "[B3,D4]:1 r:3 [B3,D4]:1 r:3 | [F#3,A#3]:1 r:3 [B3,D4]:1 r:3 | r:8 | [B3,D4]:8 |";
+const HAMMER_34: &str = "[F#4,B4] r [F#4,B4] r [F#4,B4] r r:2 | [C#4,F#4] r [C#4,F#4] r [C#4,F#4] r r:2 | [F#4,B4] r [F#4,B4] r [F#4,B4] r r:2 | [C#4,F#4] r [C#4,F#4] r [C#4,F#4] r r:2 |";
+const BLOWS_34: &str =
+    "[F#4,B4]:1 r:3 [F#4,B4]:1 r:3 | [C#4,F#4]:1 r:3 [F#4,B4]:1 r:3 | r:8 | [F#4,B4]:8 |";
+const HAMMER_13: &str = "[B3,F#4] r [B3,F#4] r [B3,F#4] r r:2 | [F#3,C#4] r [F#3,C#4] r [F#3,C#4] r r:2 | [B3,F#4] r [B3,F#4] r [B3,F#4] r r:2 | [F#3,C#4] r [F#3,C#4] r [F#3,C#4] r r:2 |";
+const BLOWS_13: &str =
+    "[B3,F#4]:1 r:3 [B3,F#4]:1 r:3 | [F#3,C#4]:1 r:3 [B3,F#4]:1 r:3 | r:8 | [B3,F#4]:8 |";
+const HAMMER_LOW: &str =
+    "B1 r B1 r B1 r r:2 | F#1 r F#1 r F#1 r r:2 | B1 r B1 r B1 r r:2 | F#1 r F#1 r F#1 r r:2 |";
+const HAMMER_TIMPANI: &str =
+    "B2 r B2 r B2 r r:2 | F#2 r F#2 r F#2 r r:2 | B2 r B2 r B2 r r:2 | F#2 r F#2 r F#2 r r:2 |";
+const HAMMER_KIT: &str =
+    "C4 r C4 r C4 r r:2 | C4 r C4 r C4 r r:2 | C4 r C4 r C4 r r:2 | C4 r C4 r C4 r r:2 |";
+const REST_VERSE: &str = "r:192";
+const GONG: &str = "r:24 @0.9 C4:8";
 const BEAT: &str = "B2:2 F#2:2 B2:2 F#2:2 | C#3:2 C#3:2 C3:2 C3:2 \
                     | B2:2 F#2:2 B2:2 F#2:2 | D3:2 A2:2 D3:2 A2:2 |";
 const BEAT_B: &str = "F#2:2 C#3:2 F#2:2 C#3:2 | F#2:2 C#3:2 F#2:2 C#3:2 \
@@ -137,13 +168,70 @@ const OFFBEAT: &str =
 const CRASH: &str = "C4:8 | r:8 | C4:8 | r:8 |";
 const DOWNBEAT: &str = "C4:4 C4:4 | C4:4 C4:4 | C4:4 C4:4 | C4:4 C4:4 |";
 // The end: blows with gaps between, and a roll into the last.
-const BLOWS: &str = "[B3,D4,F#4,B4]:1 r:3 [B3,D4,F#4,B4]:1 r:3 | [F#3,A#3,C#4,F#4]:1 r:3 [B3,D4,F#4,B4]:1 r:3 \
-                     | r:8 | [B3,D4,F#4,B4]:8 |";
 const BLOWS_LOW: &str = "B1 r:3 B1 r:3 | F#1 r:3 B1 r:3 | r:8 | B1:8 |";
 const ROLL: &str = "B2 r:3 B2 r:3 | F#2 r:3 B2 r:3 | \
                     @0.4 B2:0.5 B2:0.5 B2:0.5 B2:0.5 @0.55 B2:0.5 B2:0.5 B2:0.5 B2:0.5 \
                     @0.7 B2:0.5 B2:0.5 B2:0.5 B2:0.5 @0.85 B2:0.5 B2:0.5 B2:0.5 B2:0.5 | @1 B2:8 |";
 const FINAL: &str = "C4 r:3 C4 r:3 | C4 r:3 C4 r:3 | r:8 | @1 C4:8 |";
+
+// Beethoven, "Ode to Joy" from the Ninth Symphony: quarters, bars of four, a verse of sixteen.
+const JOY: &str = "F#4 F#4 G4 A4 | A4 G4 F#4 E4 | D4 D4 E4 F#4 | F#4:1.5 E4:0.5 E4:2 \
+                   | F#4 F#4 G4 A4 | A4 G4 F#4 E4 | D4 D4 E4 F#4 | E4:1.5 D4:0.5 D4:2 \
+                   | E4 E4 F#4 D4 | E4 F#4:0.5 G4:0.5 F#4 D4 | E4 F#4:0.5 G4:0.5 F#4 E4 | D4 E4 A3:2 \
+                   | F#4 F#4 G4 A4 | A4 G4 F#4 E4 | D4 D4 E4 F#4 | E4:1.5 D4:0.5 D4:2 |";
+const JOY_BASS: &str = "D3:2 A2:2 | A2:4 | D3:4 | A2:4 | D3:2 A2:2 | A2:4 | D3:4 | A2:2 D3:2 \
+                        | A2:2 D3:2 | A2:2 D3:2 | A2:2 D3:2 | E3:2 A2:2 | D3:2 A2:2 | A2:4 | D3:4 | A2:2 D3:2 |";
+const JOY_CHORDS: &str = "[F#3,A3,D4]:2 [E3,A3,C#4]:2 | [E3,A3,C#4]:4 | [F#3,A3,D4]:4 | [E3,A3,C#4]:4 \
+    | [F#3,A3,D4]:2 [E3,A3,C#4]:2 | [E3,A3,C#4]:4 | [F#3,A3,D4]:4 | [E3,A3,C#4]:2 [F#3,A3,D4]:2 \
+    | [E3,A3,C#4]:2 [F#3,A3,D4]:2 | [E3,A3,C#4]:2 [F#3,A3,D4]:2 | [E3,A3,C#4]:2 [F#3,A3,D4]:2 \
+    | [E3,G#3,B3]:2 [E3,A3,C#4]:2 | [F#3,A3,D4]:2 [E3,A3,C#4]:2 | [E3,A3,C#4]:4 | [F#3,A3,D4]:4 \
+    | [E3,A3,C#4]:2 [F#3,A3,D4]:2 |";
+const VERSE: &str = "r:64";
+const JOY_END: &str = "D4:2 D4:2 D4:4";
+const JOY_END_BASS: &str = "D3:2 D3:2 D3:4";
+const JOY_END_CHORDS: &str = "[F#3,A3,D4]:2 [F#3,A3,D4]:2 [F#3,A3,D4]:4";
+const JOY_BEAT: &str = "C4:4 | C4:4 | C4:4 | C4:4 | C4:4 | C4:4 | C4:4 | C4:4 \
+                        | C4:4 | C4:4 | C4:4 | C4:4 | C4:4 | C4:4 | C4:4 | C4:4 |";
+const JOY_HITS: &str = "C4:2 C4:2 C4:4";
+
+// Dvorak, the Largo of the Symphony "From the New World": quarters, bars of four, written in C
+// and played a semitone up, in D flat.
+const LARGO: &str = "E4:1.5 G4:0.5 G4:2 | E4:1.5 D4:0.5 C4:2 | D4 E4 G4 E4 | D4:4 \
+                     | E4:1.5 G4:0.5 G4:2 | E4:1.5 D4:0.5 C4:2 | D4 E4 D4:1.5 C4:0.5 | C4:4 |";
+const LARGO_UPPER: &str = "E4:4 | E4:4 | D4:2 E4:2 | D4:4 | E4:4 | E4:4 | D4:2 F4:2 | E4:4 |";
+const LARGO_MIDDLE: &str = "C4:4 | C4:4 | B3:2 C4:2 | B3:4 | C4:4 | C4:4 | A3:2 B3:2 | C4:4 |";
+const LARGO_LOWER: &str = "G3:4 | G3:4 | G3:4 | G3:4 | G3:4 | A3:4 | F3:2 G3:2 | G3:4 |";
+const LARGO_BASS: &str = "C3:4 | C3:4 | G2:2 C3:2 | G2:4 | C3:4 | A2:4 | F2:2 G2:2 | C3:4 |";
+const LARGO_REST: &str = "r:32";
+// Two bars of chords before, and two after.
+const LARGO_IN: &str = "r:8";
+const CHORAL_TOP: &str = "E4:4 | D4:4 |";
+const CHORAL_MID: &str = "C4:4 | B3:4 |";
+const CHORAL_LOW: &str = "G3:4 | G3:4 |";
+const CHORAL_BASS: &str = "C2:4 | G1:4 |";
+const LARGO_OUT: &str = "@0.2 E4:8";
+const LARGO_OUT_MID: &str = "@0.2 C4:8";
+const LARGO_OUT_LOW: &str = "@0.2 G3:8";
+const LARGO_OUT_BASS: &str = "@0.2 C3:8";
+
+// Offenbach, the can-can from Orpheus in the Underworld: eighths, bars of four.
+const CANCAN: &str = "C4:4 | D4 F4 E4 D4 | G4:2 G4:2 | G4 A4 E4 F4 \
+                      | D4:2 D4:2 | D4 F4 E4 D4 | C4 C5 B4 A4 | G4 F4 E4 D4 |";
+const CANCAN_BASS: &str = "C3:2 G2:2 | G2:2 D3:2 | C3:2 G2:2 | C3:2 F2:2 \
+                           | G2:2 D3:2 | G2:2 B2:2 | C3:2 F2:2 | G2:2 G2:2 |";
+const CANCAN_OFF: &str = "r [E4,G4] r [E4,G4] | r [D4,G4] r [D4,G4] | r [E4,G4] r [E4,G4] \
+    | r [E4,G4] r [F4,A4] | r [D4,G4] r [D4,G4] | r [D4,G4] r [D4,G4] | r [E4,G4] r [F4,A4] \
+    | r [D4,G4] r [D4,G4] |";
+const KICK: &str = "C4:2 C4:2 | C4:2 C4:2 | C4:2 C4:2 | C4:2 C4:2 \
+                    | C4:2 C4:2 | C4:2 C4:2 | C4:2 C4:2 | C4:2 C4:2 |";
+const SNAP: &str = "r C4 r C4 | r C4 r C4 | r C4 r C4 | r C4 r C4 \
+                    | r C4 r C4 | r C4 r C4 | r C4 r C4 | r C4 C4:0.5 C4:0.5 C4 |";
+const CLASH: &str = "C4:8 | r:8 | C4:8 | r:8 |";
+const ONCE: &str = "r:32";
+const CANCAN_END: &str = "C5:2 G4:2 C5:4";
+const CANCAN_END_BASS: &str = "C3:2 G2:2 C3:4";
+const CANCAN_END_OFF: &str = "[E4,G4,C5]:2 [D4,G4,B4]:2 [E4,G4,C5]:4";
+const CANCAN_HITS: &str = "C4:2 C4:2 C4:4";
 
 // ANCHOR: woodwinds
 const WOODWINDS: &[Part] = &[
@@ -379,27 +467,29 @@ const PERCUSSION: &[Part] = &[
 ];
 
 // ANCHOR: king
-/// The whole orchestra. The tune goes round seven times, each louder, higher and fuller than the
-/// last, and faster all the way.
+/// The whole orchestra, at its full length of 88 bars. The tune and its answer go round three
+/// times, quiet and low, then fuller, then with everyone, and faster all the way into the ending.
 const KING: &[Part] = &[
-    // Bassoons first, low and quiet, over plucked cellos and basses.
-    part(
-        BASSOON,
-        1,
-        0.2,
-        -12,
-        &[
-            "@0.5", KING_A, REST32, KING_B, "@0.55", KING_A, "@0.75", KING_A, KING_B, "@0.9",
-            KING_A, BLOWS_LOW,
-        ],
-    ),
     part(
         BASS_PLUCKED,
         1,
         0.65,
         0,
         &[
-            "@0.6", STEP_A, STEP_A, STEP_B, STEP_A, "@0.75", STEP_A, STEP_B, "@0.9", STEP_A,
+            "@0.3", STEP_A, "@0.35", STEP_A, "@0.4", STEP_B, STEP_B, "@0.45", STEP_A, STEP_A,
+            "@0.5", STEP_A, "@0.55", STEP_A, "@0.6", STEP_B, "@0.65", STEP_B, STEP_A, "@0.7",
+            STEP_A, "@0.8", STEP_A, STEP_A, "@0.85", STEP_B, STEP_B, "@0.9", STEP_A, "@0.95",
+            STEP_A, "@1", STEP_A, STEP_A, REST32, REST32,
+        ],
+    ),
+    part(
+        CELLO_PLUCKED,
+        1,
+        0.4,
+        -12,
+        &[
+            "@0.3", KING_A, REST32, "@0.4", KING_B, REST32, "@0.45", KING_A, REST32, REST_VERSE,
+            REST_VERSE, REST32, REST32, REST32, REST32,
         ],
     ),
     part(
@@ -408,17 +498,33 @@ const KING: &[Part] = &[
         0.45,
         12,
         &[
-            "@0.5", STEP_A, STEP_A, STEP_B, STEP_A, "@0.7", STEP_A, STEP_B, "@0.85", STEP_A,
+            REST32, "@0.35", STEP_A, REST32, "@0.4", STEP_B, REST32, "@0.45", STEP_A, "@0.5",
+            STEP_A, "@0.55", STEP_A, "@0.6", STEP_B, "@0.65", STEP_B, STEP_A, "@0.7", STEP_A,
+            REST_VERSE, REST32, REST32, REST32, REST32,
         ],
     ),
-    // Then clarinets, then oboes with the second half of the tune.
+    part(
+        BASSOON,
+        1,
+        0.2,
+        -12,
+        &[
+            REST32, "@0.35", KING_A, REST32, "@0.4", KING_B, "@0.45", KING_A, KING_A, "@0.5",
+            KING_A, "@0.55", KING_A, "@0.6", KING_B, "@0.65", KING_B, KING_A, "@0.7", KING_A,
+            "@0.8", KING_A, KING_A, "@0.85", KING_B, KING_B, "@0.9", KING_A, "@0.95", KING_A, "@1",
+            KING_A, KING_A, HAMMER_LOW, BLOWS_LOW,
+        ],
+    ),
     part(
         CLARINET,
         1,
         -0.25,
         0,
         &[
-            REST32, "@0.55", KING_A, REST32, REST32, "@0.7", KING_A, KING_B, "@0.85", KING_A, BLOWS,
+            REST32, REST32, "@0.4", KING_B, KING_B, "@0.45", KING_A, KING_A, "@0.5", KING_A,
+            "@0.55", KING_A, "@0.6", KING_B, "@0.65", KING_B, KING_A, "@0.7", KING_A, "@0.8",
+            KING_A, KING_A, "@0.85", KING_B, KING_B, "@0.9", KING_A, "@0.95", KING_A, "@1", KING_A,
+            KING_A, HAMMER_2, BLOWS_2,
         ],
     ),
     part(
@@ -427,16 +533,32 @@ const KING: &[Part] = &[
         0.05,
         0,
         &[
-            REST32, REST32, "@0.65", KING_B, REST32, "@0.7", KING_A, "@0.8", KING_B, "@0.9", KING_A,
+            REST32, REST32, "@0.4", KING_B, KING_B, REST32, REST32, REST32, REST32, "@0.6", KING_B,
+            "@0.65", KING_B, KING_A, "@0.7", KING_A, "@0.8", KING_A, KING_A, "@0.85", KING_B,
+            KING_B, "@0.9", KING_A, "@0.95", KING_A, "@1", KING_A, KING_A, HAMMER_3, BLOWS_3,
         ],
     ),
-    part(COR, 1, 0.15, -12, &[REST32, REST32, "@0.55", KING_B]),
+    part(
+        COR,
+        1,
+        0.15,
+        -12,
+        &[
+            REST32, REST32, "@0.4", KING_B, KING_B, REST32, REST32, REST32, REST32, "@0.6", KING_B,
+            "@0.65", KING_B, REST32, REST32, "@0.8", KING_A, KING_A, "@0.85", KING_B, KING_B,
+            "@0.9", KING_A, "@0.95", KING_A, REST32, REST32, REST32, REST32,
+        ],
+    ),
     part(
         BASS_CLARINET,
         1,
         0.1,
         -24,
-        &[REST32, REST32, REST32, "@0.5", KING_A, "@0.65", KING_A],
+        &[
+            REST32, REST32, REST32, REST32, "@0.45", KING_A, KING_A, REST32, REST32, "@0.6",
+            KING_B, "@0.65", KING_B, KING_A, "@0.7", KING_A, "@0.8", KING_A, KING_A, REST32,
+            REST32, REST32, REST32, REST32, REST32, REST32, REST32,
+        ],
     ),
     part(
         VIOLA,
@@ -444,18 +566,20 @@ const KING: &[Part] = &[
         0.3,
         0,
         &[
-            REST32, "@0.4", CHORDS_A, CHORDS_B, CHORDS_A, "@0.6", CHORDS_A, CHORDS_B, "@0.75",
-            CHORDS_A,
+            REST_VERSE, "@0.5", CHORDS_A, "@0.55", CHORDS_A, "@0.6", CHORDS_B, "@0.65", CHORDS_B,
+            CHORDS_A, "@0.7", CHORDS_A, "@0.8", CHORDS_A, CHORDS_A, "@0.85", CHORDS_B, CHORDS_B,
+            "@0.9", CHORDS_A, "@0.95", CHORDS_A, "@1", KING_A, KING_A, HAMMER_2, BLOWS_2,
         ],
     ),
-    // The violins take the tune an octave up, and the flutes join them.
     part(
         VIOLIN,
         5,
         -0.6,
         12,
         &[
-            REST32, REST32, REST32, REST32, "@0.7", KING_A, "@0.85", KING_B, "@1", KING_A, BLOWS,
+            REST_VERSE, REST32, REST32, "@0.6", KING_B, "@0.65", KING_B, KING_A, "@0.7", KING_A,
+            "@0.8", KING_A, KING_A, "@0.85", KING_B, KING_B, "@0.9", KING_A, "@0.95", KING_A, "@1",
+            KING_A, KING_A, HAMMER_4, BLOWS_4,
         ],
     ),
     part(
@@ -464,8 +588,9 @@ const KING: &[Part] = &[
         -0.35,
         0,
         &[
-            REST32, REST32, REST32, "@0.45", KING_A, "@0.7", KING_A, "@0.85", KING_B, "@1", KING_A,
-            BLOWS,
+            REST_VERSE, "@0.5", KING_A, "@0.55", KING_A, "@0.6", KING_B, "@0.65", KING_B, KING_A,
+            "@0.7", KING_A, "@0.8", KING_A, KING_A, "@0.85", KING_B, KING_B, "@0.9", KING_A,
+            "@0.95", KING_A, "@1", KING_A, KING_A, HAMMER_3, BLOWS_3,
         ],
     ),
     part(
@@ -474,7 +599,9 @@ const KING: &[Part] = &[
         -0.15,
         12,
         &[
-            REST32, REST32, REST32, REST32, "@0.6", KING_A, "@0.8", KING_B, "@1", KING_A, BLOWS,
+            REST_VERSE, REST32, REST32, "@0.6", KING_B, "@0.65", KING_B, KING_A, "@0.7", KING_A,
+            "@0.8", KING_A, KING_A, "@0.85", KING_B, KING_B, "@0.9", KING_A, "@0.95", KING_A, "@1",
+            KING_A, KING_A, HAMMER_4, BLOWS_4,
         ],
     ),
     part(
@@ -483,7 +610,8 @@ const KING: &[Part] = &[
         -0.05,
         24,
         &[
-            REST32, REST32, REST32, REST32, REST32, "@0.7", KING_B, "@0.9", KING_A,
+            REST_VERSE, REST_VERSE, "@0.8", KING_A, KING_A, "@0.85", KING_B, KING_B, "@0.9",
+            KING_A, "@0.95", KING_A, "@1", KING_A, KING_A, HAMMER_4, BLOWS_4,
         ],
     ),
     part(
@@ -492,7 +620,9 @@ const KING: &[Part] = &[
         0.5,
         -12,
         &[
-            REST32, REST32, REST32, REST32, "@0.7", KING_A, "@0.85", KING_B, "@1", KING_A, BLOWS,
+            REST_VERSE, REST32, REST32, REST32, REST32, "@0.65", KING_A, "@0.7", KING_A, "@0.8",
+            KING_A, KING_A, "@0.85", KING_B, KING_B, "@0.9", KING_A, "@0.95", KING_A, "@1", KING_A,
+            KING_A, HAMMER_1, BLOWS_1,
         ],
     ),
     part(
@@ -501,8 +631,9 @@ const KING: &[Part] = &[
         0.65,
         0,
         &[
-            REST32, REST32, REST32, REST32, "@0.6", STEP_A, "@0.75", STEP_B, "@0.9", STEP_A,
-            BLOWS_LOW,
+            REST_VERSE, REST32, REST32, "@0.6", STEP_B, "@0.65", STEP_B, STEP_A, "@0.7", STEP_A,
+            "@0.8", STEP_A, STEP_A, "@0.85", STEP_B, STEP_B, "@0.9", STEP_A, "@0.95", STEP_A, "@1",
+            STEP_A, STEP_A, HAMMER_LOW, BLOWS_LOW,
         ],
     ),
     part(
@@ -511,18 +642,20 @@ const KING: &[Part] = &[
         0.35,
         0,
         &[
-            REST32, REST32, REST32, REST32, REST32, "@0.7", STEP_B, "@0.85", STEP_A, BLOWS_LOW,
+            REST_VERSE, REST32, REST32, REST32, REST32, "@0.65", STEP_A, "@0.7", STEP_A, "@0.8",
+            STEP_A, STEP_A, "@0.85", STEP_B, STEP_B, "@0.9", STEP_A, "@0.95", STEP_A, "@1", STEP_A,
+            STEP_A, HAMMER_LOW, BLOWS_LOW,
         ],
     ),
-    // The brass last.
     part(
         HORN,
         2,
         -0.4,
         0,
         &[
-            REST32, REST32, REST32, REST32, "@0.55", CHORDS_A, "@0.7", CHORDS_B, "@0.85", CHORDS_A,
-            BLOWS,
+            REST_VERSE, "@0.5", CHORDS_A, "@0.55", CHORDS_A, "@0.6", CHORDS_B, "@0.65", CHORDS_B,
+            CHORDS_A, "@0.7", CHORDS_A, "@0.8", CHORDS_A, CHORDS_A, "@0.85", CHORDS_B, CHORDS_B,
+            "@0.9", CHORDS_A, "@0.95", CHORDS_A, "@1", CHORDS_A, CHORDS_A, HAMMER_12, BLOWS_12,
         ],
     ),
     part(
@@ -531,7 +664,8 @@ const KING: &[Part] = &[
         0.15,
         0,
         &[
-            REST32, REST32, REST32, REST32, REST32, "@0.6", CHORDS_B, "@0.9", KING_A, BLOWS,
+            REST_VERSE, REST_VERSE, "@0.8", CHORDS_A, CHORDS_A, "@0.85", CHORDS_B, CHORDS_B,
+            "@0.9", KING_A, "@0.95", KING_A, "@1", KING_A, KING_A, HAMMER_34, BLOWS_34,
         ],
     ),
     part(
@@ -540,7 +674,8 @@ const KING: &[Part] = &[
         0.35,
         -12,
         &[
-            REST32, REST32, REST32, REST32, REST32, "@0.65", CHORDS_B, "@0.85", CHORDS_A, BLOWS,
+            REST_VERSE, REST_VERSE, "@0.8", CHORDS_A, CHORDS_A, "@0.85", CHORDS_B, CHORDS_B,
+            "@0.9", CHORDS_A, "@0.95", CHORDS_A, "@1", CHORDS_A, CHORDS_A, HAMMER_13, BLOWS_13,
         ],
     ),
     part(
@@ -549,7 +684,8 @@ const KING: &[Part] = &[
         0.5,
         0,
         &[
-            REST32, REST32, REST32, REST32, REST32, "@0.7", STEP_B, "@0.9", STEP_A, BLOWS_LOW,
+            REST_VERSE, REST_VERSE, "@0.8", STEP_A, STEP_A, "@0.85", STEP_B, STEP_B, "@0.9",
+            STEP_A, "@0.95", STEP_A, "@1", STEP_A, STEP_A, HAMMER_LOW, BLOWS_LOW,
         ],
     ),
     part(
@@ -558,7 +694,30 @@ const KING: &[Part] = &[
         -0.15,
         0,
         &[
-            REST32, REST32, REST32, REST32, "@0.45", BEAT, "@0.65", BEAT_B, "@0.85", BEAT, ROLL,
+            REST_VERSE,
+            REST32,
+            REST32,
+            REST32,
+            REST32,
+            "@0.65",
+            BEAT,
+            "@0.7",
+            BEAT,
+            "@0.8",
+            BEAT,
+            BEAT,
+            "@0.85",
+            BEAT_B,
+            BEAT_B,
+            "@0.9",
+            BEAT,
+            "@0.95",
+            BEAT,
+            "@1",
+            BEAT,
+            BEAT,
+            HAMMER_TIMPANI,
+            ROLL,
         ],
     ),
     part(
@@ -567,7 +726,8 @@ const KING: &[Part] = &[
         0.3,
         0,
         &[
-            REST32, REST32, REST32, REST32, REST32, "@0.6", DOWNBEAT, "@0.85", DOWNBEAT, FINAL,
+            REST_VERSE, REST_VERSE, "@0.8", DOWNBEAT, DOWNBEAT, "@0.85", DOWNBEAT, DOWNBEAT,
+            "@0.9", DOWNBEAT, "@0.95", DOWNBEAT, "@1", DOWNBEAT, DOWNBEAT, HAMMER_KIT, FINAL,
         ],
     ),
     part(
@@ -576,7 +736,8 @@ const KING: &[Part] = &[
         0.1,
         0,
         &[
-            REST32, REST32, REST32, REST32, REST32, "@0.45", OFFBEAT, "@0.7", OFFBEAT, FINAL,
+            REST_VERSE, REST_VERSE, "@0.8", OFFBEAT, OFFBEAT, "@0.85", OFFBEAT, OFFBEAT, "@0.9",
+            OFFBEAT, "@0.95", OFFBEAT, "@1", OFFBEAT, OFFBEAT, HAMMER_KIT, FINAL,
         ],
     ),
     part(
@@ -585,7 +746,8 @@ const KING: &[Part] = &[
         0.25,
         0,
         &[
-            REST32, REST32, REST32, REST32, REST32, REST32, "@0.8", CRASH, FINAL,
+            REST_VERSE, REST_VERSE, "@0.8", CRASH, REST32, "@0.85", CRASH, REST32, "@0.9", CRASH,
+            "@0.95", CRASH, "@1", CRASH, CRASH, HAMMER_KIT, FINAL,
         ],
     ),
     part(
@@ -594,7 +756,9 @@ const KING: &[Part] = &[
         -0.5,
         0,
         &[
-            REST32, REST32, REST32, REST32, REST32, "@0.4", OFFBEAT, OFFBEAT,
+            REST_VERSE, REST32, REST32, "@0.6", OFFBEAT, "@0.65", OFFBEAT, OFFBEAT, "@0.7",
+            OFFBEAT, "@0.8", OFFBEAT, OFFBEAT, "@0.85", OFFBEAT, OFFBEAT, "@0.9", OFFBEAT, "@0.95",
+            OFFBEAT, REST32, REST32, REST32, REST32,
         ],
     ),
     part(
@@ -603,21 +767,600 @@ const KING: &[Part] = &[
         0.45,
         0,
         &[
-            REST32,
-            REST32,
-            REST32,
-            REST32,
-            REST32,
-            REST32,
-            REST32,
-            "r:24 @0.9 C4:8",
+            REST_VERSE, REST_VERSE, REST_VERSE, REST32, REST32, REST32, GONG,
         ],
     ),
 ];
 // ANCHOR_END: king
 
+/// A verse four times: low strings alone, then more, then everyone.
+const ODE: &[Part] = &[
+    part(
+        CELLO,
+        4,
+        0.45,
+        -12,
+        &[
+            "@0.3",
+            JOY,
+            "@0.4",
+            JOY_BASS,
+            "@0.55",
+            JOY_BASS,
+            "@0.9",
+            JOY_BASS,
+            JOY_END_BASS,
+        ],
+    ),
+    part(
+        BASS,
+        3,
+        0.65,
+        -12,
+        &[
+            "@0.3",
+            JOY,
+            "@0.4",
+            JOY_BASS,
+            "@0.55",
+            JOY_BASS,
+            "@0.9",
+            JOY_BASS,
+            JOY_END_BASS,
+        ],
+    ),
+    part(
+        VIOLA,
+        4,
+        0.25,
+        0,
+        &[
+            VERSE,
+            "@0.45",
+            JOY,
+            "@0.45",
+            JOY_CHORDS,
+            "@0.8",
+            JOY_CHORDS,
+            JOY_END_CHORDS,
+        ],
+    ),
+    part(
+        BASSOON,
+        1,
+        0.35,
+        -12,
+        &[
+            VERSE,
+            "@0.5",
+            JOY,
+            "@0.5",
+            JOY_BASS,
+            "@0.8",
+            JOY_BASS,
+            JOY_END_BASS,
+        ],
+    ),
+    part(
+        VIOLIN,
+        5,
+        -0.6,
+        12,
+        &[VERSE, VERSE, "@0.65", JOY, "@0.95", JOY, JOY_END],
+    ),
+    part(
+        VIOLIN,
+        5,
+        -0.3,
+        0,
+        &[VERSE, VERSE, "@0.55", JOY, "@0.9", JOY, JOY_END],
+    ),
+    part(
+        CLARINET,
+        1,
+        -0.3,
+        0,
+        &[
+            VERSE,
+            VERSE,
+            "@0.4",
+            JOY_CHORDS,
+            "@0.8",
+            JOY_CHORDS,
+            JOY_END_CHORDS,
+        ],
+    ),
+    part(
+        OBOE,
+        1,
+        0.1,
+        12,
+        &[VERSE, VERSE, "@0.5", JOY, "@0.85", JOY, JOY_END],
+    ),
+    part(
+        FLUTE,
+        1,
+        -0.15,
+        24,
+        &[VERSE, VERSE, VERSE, "@0.75", JOY, JOY_END],
+    ),
+    part(
+        PICCOLO,
+        1,
+        -0.05,
+        24,
+        &[VERSE, VERSE, VERSE, "@0.6", JOY, JOY_END],
+    ),
+    part(
+        TRUMPET,
+        2,
+        0.15,
+        0,
+        &[VERSE, VERSE, VERSE, "@0.95", JOY, JOY_END],
+    ),
+    part(
+        HORN,
+        2,
+        -0.45,
+        0,
+        &[
+            VERSE,
+            VERSE,
+            "@0.35",
+            JOY_CHORDS,
+            "@0.8",
+            JOY_CHORDS,
+            JOY_END_CHORDS,
+        ],
+    ),
+    part(
+        TROMBONE,
+        2,
+        0.35,
+        0,
+        &[VERSE, VERSE, VERSE, "@0.75", JOY_CHORDS, JOY_END_CHORDS],
+    ),
+    part(
+        TUBA,
+        1,
+        0.5,
+        -12,
+        &[VERSE, VERSE, VERSE, "@0.8", JOY_BASS, JOY_END_BASS],
+    ),
+    part(
+        TIMPANI,
+        1,
+        -0.15,
+        0,
+        &[VERSE, VERSE, VERSE, "@0.8", JOY_BASS, "@1", JOY_END_BASS],
+    ),
+    part(
+        BASS_DRUM,
+        1,
+        0.3,
+        0,
+        &[VERSE, VERSE, VERSE, "@0.6", JOY_BEAT, JOY_HITS],
+    ),
+    part(
+        CYMBAL,
+        1,
+        0.25,
+        0,
+        &[VERSE, VERSE, VERSE, "r:60", "@0.8 C4:4", "r:4 @1 C4:4"],
+    ),
+];
+
+/// The cor anglais sings, the violins take it over, and the cor anglais has it back.
+const NEW_WORLD: &[Part] = &[
+    part(
+        COR,
+        1,
+        0.15,
+        1,
+        &[
+            LARGO_IN,
+            "@0.6",
+            LARGO,
+            LARGO_REST,
+            "@0.45",
+            LARGO,
+            LARGO_OUT_MID,
+        ],
+    ),
+    part(
+        VIOLIN,
+        5,
+        -0.6,
+        1,
+        &[
+            LARGO_IN,
+            "@0.2",
+            LARGO_UPPER,
+            "@0.55",
+            LARGO,
+            "@0.2",
+            LARGO_UPPER,
+            LARGO_OUT,
+        ],
+    ),
+    part(
+        VIOLIN,
+        5,
+        -0.3,
+        1,
+        &[
+            LARGO_IN,
+            "@0.2",
+            LARGO_MIDDLE,
+            "@0.4",
+            LARGO_UPPER,
+            "@0.2",
+            LARGO_MIDDLE,
+            LARGO_OUT_MID,
+        ],
+    ),
+    part(
+        VIOLA,
+        4,
+        0.25,
+        1,
+        &[
+            LARGO_IN,
+            "@0.2",
+            LARGO_LOWER,
+            "@0.35",
+            LARGO_MIDDLE,
+            "@0.2",
+            LARGO_LOWER,
+            LARGO_OUT_LOW,
+        ],
+    ),
+    part(
+        CELLO,
+        4,
+        0.45,
+        1,
+        &[
+            LARGO_IN,
+            "@0.25",
+            LARGO_BASS,
+            "@0.4",
+            LARGO_BASS,
+            "@0.2",
+            LARGO_BASS,
+            LARGO_OUT_BASS,
+        ],
+    ),
+    part(
+        BASS,
+        3,
+        0.65,
+        -11,
+        &[
+            LARGO_IN,
+            "@0.2",
+            LARGO_BASS,
+            "@0.35",
+            LARGO_BASS,
+            "@0.2",
+            LARGO_BASS,
+            LARGO_OUT_BASS,
+        ],
+    ),
+    part(
+        FLUTE,
+        1,
+        -0.2,
+        13,
+        &[LARGO_IN, LARGO_REST, "@0.4", LARGO, LARGO_REST, LARGO_OUT],
+    ),
+    part(
+        CLARINET,
+        1,
+        -0.3,
+        1,
+        &[
+            "@0.35",
+            CHORAL_TOP,
+            LARGO_REST,
+            "@0.35",
+            LARGO_LOWER,
+            LARGO_REST,
+            LARGO_OUT_LOW,
+        ],
+    ),
+    part(
+        BASSOON,
+        1,
+        0.35,
+        1,
+        &[
+            "@0.35",
+            CHORAL_LOW,
+            LARGO_REST,
+            "@0.35",
+            LARGO_BASS,
+            LARGO_REST,
+            LARGO_OUT_BASS,
+        ],
+    ),
+    part(
+        HORN,
+        2,
+        -0.45,
+        1,
+        &[
+            "@0.4",
+            CHORAL_MID,
+            LARGO_REST,
+            "@0.3",
+            LARGO_LOWER,
+            LARGO_REST,
+            LARGO_OUT_LOW,
+        ],
+    ),
+    part(
+        TROMBONE,
+        2,
+        0.35,
+        1,
+        &[
+            "@0.35", CHORAL_LOW, LARGO_REST, LARGO_REST, LARGO_REST, "r:8",
+        ],
+    ),
+    part(
+        TUBA,
+        1,
+        0.5,
+        1,
+        &[
+            "@0.35",
+            CHORAL_BASS,
+            LARGO_REST,
+            LARGO_REST,
+            LARGO_REST,
+            "r:8",
+        ],
+    ),
+    part(
+        TIMPANI,
+        1,
+        -0.15,
+        1,
+        &[LARGO_IN, LARGO_REST, LARGO_REST, LARGO_REST, "@0.25 C3:8"],
+    ),
+];
+
+/// Eight bars, six times, filling up.
+const GALOP: &[Part] = &[
+    part(
+        VIOLIN,
+        5,
+        -0.6,
+        0,
+        &[
+            "@0.4", CANCAN, ONCE, "@0.65", CANCAN, ONCE, "@0.9", CANCAN, CANCAN, CANCAN_END,
+        ],
+    ),
+    part(
+        VIOLIN,
+        5,
+        -0.3,
+        0,
+        &[
+            "@0.35", CANCAN_OFF, CANCAN_OFF, "@0.55", CANCAN, CANCAN_OFF, "@0.85", CANCAN, CANCAN,
+            CANCAN_END,
+        ],
+    ),
+    part(
+        VIOLA,
+        4,
+        0.25,
+        -12,
+        &[
+            "@0.4",
+            CANCAN_OFF,
+            CANCAN_OFF,
+            CANCAN_OFF,
+            "@0.6",
+            CANCAN_OFF,
+            "@0.8",
+            CANCAN_OFF,
+            CANCAN_OFF,
+            CANCAN_END_OFF,
+        ],
+    ),
+    part(
+        CELLO_PLUCKED,
+        1,
+        0.45,
+        0,
+        &[
+            "@0.6",
+            CANCAN_BASS,
+            CANCAN_BASS,
+            CANCAN_BASS,
+            CANCAN_BASS,
+            "@0.85",
+            CANCAN_BASS,
+            CANCAN_BASS,
+            CANCAN_END_BASS,
+        ],
+    ),
+    part(
+        BASS_PLUCKED,
+        1,
+        0.65,
+        -12,
+        &[
+            "@0.6",
+            CANCAN_BASS,
+            CANCAN_BASS,
+            CANCAN_BASS,
+            CANCAN_BASS,
+            "@0.9",
+            CANCAN_BASS,
+            CANCAN_BASS,
+            CANCAN_END_BASS,
+        ],
+    ),
+    part(
+        FLUTE,
+        1,
+        -0.15,
+        12,
+        &[
+            ONCE, "@0.65", CANCAN, ONCE, ONCE, "@0.85", CANCAN, CANCAN, CANCAN_END,
+        ],
+    ),
+    part(
+        OBOE,
+        1,
+        0.05,
+        0,
+        &[
+            ONCE, "@0.65", CANCAN, ONCE, ONCE, "@0.8", CANCAN, CANCAN, CANCAN_END,
+        ],
+    ),
+    part(
+        CLARINET,
+        1,
+        -0.3,
+        0,
+        &[
+            ONCE,
+            "@0.65",
+            CANCAN,
+            "@0.4",
+            CANCAN_OFF,
+            CANCAN_OFF,
+            "@0.7",
+            CANCAN_OFF,
+            CANCAN_OFF,
+            CANCAN_END_OFF,
+        ],
+    ),
+    part(
+        PICCOLO,
+        1,
+        -0.05,
+        24,
+        &[ONCE, ONCE, ONCE, ONCE, "@0.65", CANCAN, CANCAN, CANCAN_END],
+    ),
+    part(
+        XYLOPHONE,
+        1,
+        0.5,
+        24,
+        &[
+            ONCE, ONCE, "@0.7", CANCAN, ONCE, ONCE, "@0.9", CANCAN, CANCAN_END,
+        ],
+    ),
+    part(
+        TRUMPET,
+        2,
+        0.15,
+        0,
+        &[
+            ONCE, ONCE, ONCE, "@0.85", CANCAN, ONCE, "@0.9", CANCAN, CANCAN_END,
+        ],
+    ),
+    part(
+        HORN,
+        2,
+        -0.45,
+        -12,
+        &[
+            ONCE,
+            ONCE,
+            "@0.4",
+            CANCAN_OFF,
+            CANCAN_OFF,
+            "@0.75",
+            CANCAN_OFF,
+            CANCAN_OFF,
+            CANCAN_END_OFF,
+        ],
+    ),
+    part(
+        TROMBONE,
+        2,
+        0.35,
+        -12,
+        &[
+            ONCE,
+            ONCE,
+            ONCE,
+            "@0.85",
+            CANCAN,
+            "@0.75",
+            CANCAN_OFF,
+            CANCAN_OFF,
+            CANCAN_END_OFF,
+        ],
+    ),
+    part(
+        TUBA,
+        1,
+        0.5,
+        -12,
+        &[
+            ONCE,
+            ONCE,
+            ONCE,
+            "@0.75",
+            CANCAN_BASS,
+            CANCAN_BASS,
+            CANCAN_BASS,
+            CANCAN_END_BASS,
+        ],
+    ),
+    part(
+        BASS_DRUM,
+        1,
+        0.3,
+        0,
+        &[
+            ONCE,
+            ONCE,
+            ONCE,
+            "@0.65",
+            KICK,
+            "@0.8",
+            KICK,
+            KICK,
+            CANCAN_HITS,
+        ],
+    ),
+    part(
+        SNARE,
+        1,
+        0.1,
+        0,
+        &[
+            ONCE,
+            ONCE,
+            "@0.4",
+            SNAP,
+            "@0.55",
+            SNAP,
+            "@0.7",
+            SNAP,
+            SNAP,
+            CANCAN_HITS,
+        ],
+    ),
+    part(
+        CYMBAL,
+        1,
+        0.25,
+        0,
+        &[ONCE, ONCE, ONCE, ONCE, "@0.75", CLASH, CLASH, CANCAN_HITS],
+    ),
+];
+
 /// Numbered from 1 in the pages' lists.
-pub const PIECES: [Piece; 5] = [
+pub const PIECES: [Piece; 8] = [
     Piece {
         speed: (150.0, 150.0),
         hold: 0.98,
@@ -643,9 +1386,27 @@ pub const PIECES: [Piece; 5] = [
         parts: PERCUSSION,
     },
     Piece {
-        speed: (200.0, 390.0),
+        speed: (200.0, 400.0),
         hold: 0.8,
-        level: 0.75,
+        level: 0.85,
         parts: KING,
+    },
+    Piece {
+        speed: (126.0, 138.0),
+        hold: 0.94,
+        level: 0.8,
+        parts: ODE,
+    },
+    Piece {
+        speed: (52.0, 52.0),
+        hold: 0.99,
+        level: 1.4,
+        parts: NEW_WORLD,
+    },
+    Piece {
+        speed: (290.0, 350.0),
+        hold: 0.78,
+        level: 0.8,
+        parts: GALOP,
     },
 ];
