@@ -17,7 +17,6 @@ and playable in the browser.
 | [Drum machine](https://muratcanozdemir.github.io/signalforge/06-drum-machine.html) | an 808-style kit and sequencer, made without samples |
 | [Plucked guitar](https://muratcanozdemir.github.io/signalforge/07-plucked-guitar.html) | a clean electric guitar from a string model and its pickup |
 | [Rhodes and Clavinet](https://muratcanozdemir.github.io/signalforge/26-rhodes-clavinet.html) | two electric keyboards from their tines, strings and pickups |
-| [Clarinet, flute and violin](https://muratcanozdemir.github.io/signalforge/27-winds-bows.html) | a reed, a jet of air and a bow, each driving a wave in a delay line |
 | [Overdrive pedal](https://muratcanozdemir.github.io/signalforge/08-overdrive.html) | a Tube Screamer-style pedal, solved as a circuit |
 | [Wah, fuzz and phaser](https://muratcanozdemir.github.io/signalforge/24-stompboxes.html) | Cry Baby, Fuzz Face and Phase 90-style pedals, the fuzz solved as a circuit |
 | [Compressor and tape echo](https://muratcanozdemir.github.io/signalforge/25-compressor-echo.html) | a Dyna Comp-style compressor and an echo that works like a loop of tape |
@@ -31,6 +30,10 @@ and playable in the browser.
 | [Singing voice](https://muratcanozdemir.github.io/signalforge/21-singing-voice.html) | vowels made from a buzz and a few resonances, and a talk box for the guitar |
 | [Vocal tract](https://muratcanozdemir.github.io/signalforge/22-vocal-tract.html) | a throat and mouth to reshape by hand, as a tube that waves run along |
 | [Vocoder](https://muratcanozdemir.github.io/signalforge/23-vocoder.html) | the robot voice: speech's shape on a synthesizer's sound, with your own recordings if you like |
+| [Woodwinds](https://muratcanozdemir.github.io/signalforge/27-woodwinds.html) | piccolo to contrabassoon, and working models of a reed and a jet |
+| [Brass](https://muratcanozdemir.github.io/signalforge/29-brass.html) | horn, trumpet, trombone and tuba, brighter the harder they blow |
+| [Strings](https://muratcanozdemir.github.io/signalforge/30-strings.html) | violin, viola, cello and bass sections, harp, and a working model of the bow |
+| [Percussion](https://muratcanozdemir.github.io/signalforge/31-percussion.html) | timpani, drums, cymbals, mallets and bells, and the celesta |
 | [Signal chain](https://muratcanozdemir.github.io/signalforge/13-signal-chain.html) | an instrument, the pedal, any of the amps and effects in one line, to make a sound of your own |
 | [Match the sound](https://muratcanozdemir.github.io/signalforge/14-match-the-sound.html) | a game: rebuild a hidden sound with the chain, and get a score |
 | [Measure your speaker](https://muratcanozdemir.github.io/signalforge/28-measure-speaker.html) | play a rising tone through your own cabinet, and hear the amps through it |
@@ -42,15 +45,18 @@ The guitar and the bass guitar can play by themselves. The amps drive a modelled
 each amp page can instead load a cabinet impulse response of your own, which stays in your browser.
 You can measure one with the page made for that.
 
-The pages are modelled on the instruments they name. They have not been measured against the
-hardware, and use none of its factory sounds. Product names belong to their owners.
+The pages are modelled on the instruments they name. The synthesizers, pedals and amps have not
+been measured against the hardware, and use none of its factory sounds. The orchestra's
+instruments are built from measurements of the
+[University of Iowa's Musical Instrument Samples](https://theremin.music.uiowa.edu/MIS.html); no
+recording is included. Product names belong to their owners.
 
 ## Layout
 
 - `doc/`: the book (mdBook source); `doc/demo/` holds the player, the worklet and the styles
 - `crates/dsp/`: the sound, in plain Rust with no dependencies
 - `crates/web/`: the functions the browser calls
-- `scripts/`: the build and the checks
+- `scripts/`: the build and the checks, and `measure_orchestra.py`, which made the orchestra's tables
 
 ## Build
 

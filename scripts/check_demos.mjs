@@ -269,6 +269,20 @@ try {
         console.log(`${page} #${i}: measures a speaker`);
       }
 
+      // Every instrument in an orchestra's list must be heard.
+      if (await run(`!!${root}.querySelector("select.instrument")`)) {
+        const list = `${root}.querySelector("select.instrument")`;
+        const plays = `${root}.querySelector("select.plays")`;
+        const choose = (select, value) => run(`(() => { const s = ${select}; s.value = "${value}"; s.dispatchEvent(new Event("change")); })()`);
+        for (const value of await run(`[...${list}.options].map((o) => o.value)`)) {
+          await choose(list, value);
+          await choose(plays, 2);
+          await until(`instrument ${value} on ${page}`, () => run(`Number(${root}.dataset.peak) > 0.02`));
+          await choose(plays, 0);
+        }
+        console.log(`${page} #${i}: every instrument sounds`);
+      }
+
       // A guitar that plays by itself must be heard with no key held.
       const phrases = `${root}.querySelector("select.plays")`;
       if (await run(`!!${phrases}`)) {

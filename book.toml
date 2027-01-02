@@ -7,6 +7,9 @@ src = "doc"
 
 [preprocessor.katex]
 
+[output.html.redirect]
+"/27-winds-bows.html" = "27-woodwinds.html"
+
 [output.html]
 no-section-label = true
 site-url = "/signalforge/"

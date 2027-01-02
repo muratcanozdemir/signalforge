@@ -7,6 +7,7 @@ use dsp::drums::{self, Drums};
 use dsp::guitar::Guitar;
 use dsp::instrument::Instrument;
 use dsp::keys::{Clavinet, Rhodes};
+use dsp::orchestra::{self as orch, Orchestra};
 use dsp::organ::Organ;
 use dsp::output::limit;
 use dsp::overdrive::Overdrive;
@@ -161,6 +162,19 @@ fn instrument(name: &str) -> Box<dyn Instrument> {
             let mut violin = Violin::new(RATE);
             violin.note_on(69, 0.8);
             Box::new(violin)
+        }
+        // A violin section, and a cymbal.
+        "strings" | "cymbal" => {
+            let mut orchestra = Orchestra::new(RATE);
+            let which = std::env::args().nth(1).unwrap_or_default();
+            if which == "strings" {
+                orchestra.set(orch::INSTRUMENT, 12.0);
+                orchestra.set(orch::SECTION, 8.0);
+            } else {
+                orchestra.set(orch::INSTRUMENT, 20.0);
+            }
+            orchestra.note_on(69, 0.8);
+            Box::new(orchestra)
         }
         "chain" => {
             let mut chain = Chain::new(RATE);

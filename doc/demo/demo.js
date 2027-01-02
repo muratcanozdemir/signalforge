@@ -230,6 +230,10 @@ const instruments = {
   clarinet: { kind: 31, top: 8000, first: 48 },
   flute: { kind: 32, top: 8000, first: 60 },
   violin: { kind: 33, top: 8000, first: 55 },
+  woodwinds: { kind: 34, top: 8000, first: 60 },
+  brass: { kind: 34, top: 8000, first: 48 },
+  strings: { kind: 34, top: 8000, first: 48 },
+  percussion: { kind: 34, top: 12000, first: 60 },
   // The small tweed, through whatever speaker is measured.
   measure: { kind: 11, top: 8000, first: 40, pad: measureSpeaker },
   chain: { kind: 16, top: 8000, first: 40 },
