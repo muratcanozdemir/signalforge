@@ -2,6 +2,7 @@
 //! frequency bands, and give a synthesizer's sound the same loudness in the same bands. The
 //! words cross over; the voice's own pitch does not.
 
+use crate::flush::flush;
 use crate::instrument::{Controls, Instrument, frequency};
 use crate::osc::{pulse, saw};
 use crate::rig::Recording;
@@ -312,7 +313,8 @@ impl Instrument for Vocoder {
         for (i, band) in self.bands[..n].iter_mut().enumerate() {
             let hz = centre(i, n);
             let heard = pass(&mut band.speech, speech, hz, q, rate).abs();
-            band.level += (heard - band.level) * if heard > band.level { rise } else { fall };
+            let follow = if heard > band.level { rise } else { fall };
+            band.level = flush(band.level + (heard - band.level) * follow);
             // Speech's "s" and "f" have no pitch: above 3 kHz the carrier gets noise too.
             let hissing = if hz > 3_000.0 {
                 c.get(HISS) * playing * white

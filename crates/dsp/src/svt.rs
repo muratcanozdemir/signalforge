@@ -3,6 +3,7 @@
 //! output tubes. Values from Joe Piazza's drawings of the 1972 preamp and the 1970 power
 //! amplifier; channel one.
 
+use crate::flush::flush;
 use std::f64::consts::TAU;
 
 use crate::circuit::{Circuit, GROUND};
@@ -296,7 +297,7 @@ impl Svt {
         // drivers turn both halves upside down, so it is taken the other way up from the
         // other amps to oppose the input.
         let speaker = -self.power.swing() / TURNS;
-        self.back += self.follows * (speaker - self.back);
+        self.back = flush(self.back + self.follows * (speaker - self.back));
         self.inverter
             .circuit
             .set_supply(self.inverter.speaker, self.back);

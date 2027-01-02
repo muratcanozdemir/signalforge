@@ -2,6 +2,7 @@
 //! mouth colour it with a few resonances, the formants. The same resonances on a guitar make a
 //! talk box.
 
+use crate::flush::flush;
 use std::f64::consts::{PI, TAU};
 
 use crate::guitar::{self, Guitar};
@@ -73,7 +74,7 @@ impl Resonator {
 
     pub fn advance(&mut self, input: f64) -> f64 {
         let out = self.a * input + self.b * self.past[0] + self.c * self.past[1];
-        self.past = [out, self.past[0]];
+        self.past = [flush(out), self.past[0]];
         out
     }
 }

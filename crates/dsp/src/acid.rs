@@ -1,6 +1,7 @@
 //! An acid bass line in the manner of the TB-303: one oscillator, a resonant filter, and a
 //! sixteen-step sequencer with accent and slide.
 
+use crate::flush::flush;
 use crate::instrument::{Controls, Instrument, frequency};
 use crate::ladder::Ladder;
 use crate::osc::{saw, square};
@@ -168,14 +169,14 @@ impl Instrument for Acid {
             self.gate = false;
         }
         let gate = f64::from(u8::from(self.gate));
-        self.amp += (gate - self.amp) * approach(0.003, rate);
+        self.amp = flush(self.amp + (gate - self.amp) * approach(0.003, rate));
 
         // ANCHOR: accent
         let strength = if self.accented { c.get(ACCENT) } else { 0.0 };
         // An accented note has a short, sharp envelope, whatever the decay control says.
         let decay = if self.accented { 0.2 } else { c.get(DECAY) };
-        self.envelope *= 1.0 - approach(decay / 3.0, rate);
-        self.charge *= 1.0 - approach(0.15, rate);
+        self.envelope = flush(self.envelope * (1.0 - approach(decay / 3.0, rate)));
+        self.charge = flush(self.charge * (1.0 - approach(0.15, rate)));
         let octaves = c.get(ENV_MOD) * self.envelope + 1.2 * c.get(ACCENT) * self.charge;
         let cutoff = c.get(CUTOFF) * 2.0_f64.powf(octaves);
         let level = self.amp * (1.0 + 0.8 * strength * self.envelope);

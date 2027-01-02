@@ -35,9 +35,9 @@ Reverb, circuit AB763, into one 12-inch speaker.
 <label>Speaker (off, on) <input type="range" data-control="4" min="0" max="1" step="1" value="1"> <output></output></label>
 <label>Plays <select class="plays" data-control="10">
 <option value="0">your keys only</option>
-<option value="1">open chords</option>
-<option value="2">power chords</option>
-<option value="3">riff</option>
+<option value="1">strummed chords</option>
+<option value="2">picked arpeggio</option>
+<option value="3">lead line</option>
 </select></label>
 <label>Your own speaker (impulse response) <input type="file" class="impulse" accept="audio/*,.wav"></label>
 <label>Room level <input type="range" data-control="5" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
@@ -114,7 +114,7 @@ light, and that resistor pulls the signal to ground. Nothing in the signal's pat
 ### The inverter and the output
 
 A 12AT7 long-tailed pair with feedback from the speaker, then two 6V6 tubes with a fixed negative
-voltage on their grids, unlike the [tweed Deluxe](06-power-amp.md), which lets a cathode resistor
+voltage on their grids, unlike the [tweed Deluxe](09-tweed-deluxe.md), which lets a cathode resistor
 set it. The same tubes stay cleaner and louder.
 
 ```rust,ignore

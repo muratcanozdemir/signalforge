@@ -87,4 +87,4 @@ accent are left out.
 1. Make the kick by striking the `Svf` with a single sample and a high `q`, as the hardware does.
 2. Replace the six squares with noise. What makes the hats sound less like metal?
 3. Add a swing control that delays every second step.
-4. How many hits a second is step sixteen at 94 beats a minute?
+4. How many steps a second go by at 94 beats a minute, at four steps to a beat?

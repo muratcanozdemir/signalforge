@@ -1,6 +1,7 @@
 //! The output stage: two tubes pushing and pulling on a transformer with a loudspeaker behind it,
 //! fed by a supply that sags.
 
+use crate::flush::flush;
 use std::f64::consts::TAU;
 
 use crate::tubes::{P6L6, P6V6, Pentode, THREE_6550, TWO_6550, TWO_EL34, TWO_EL84, grid};
@@ -282,8 +283,8 @@ impl Part {
     }
 
     fn take(&mut self, volts: f64) {
-        self.amps = (volts - self.past()) / self.r;
-        self.volts = volts;
+        self.amps = flush((volts - self.past()) / self.r);
+        self.volts = flush(volts);
     }
 }
 // ANCHOR_END: parts
@@ -397,7 +398,7 @@ impl Load {
         // The flux is the sum of the voltage over time.
         self.flux += 0.5 * self.step * (volts + self.primary.volts);
         // A winding has some resistance, which stops a steady current building up for ever.
-        self.flux *= 1.0 - self.step * 20.0;
+        self.flux = flush(self.flux * (1.0 - self.step * 20.0));
         self.primary.take(volts);
     }
 }
@@ -529,8 +530,8 @@ impl PushPull {
         if self.of.direct {
             u = u.clamp(-rest.max(0.0), rest.max(0.0));
         }
-        self.swing = u;
-        self.drive = plates[0] - plates[1];
+        self.swing = flush(u);
+        self.drive = flush(plates[0] - plates[1]);
         self.transformer.take(u);
         // ANCHOR_END: load
 

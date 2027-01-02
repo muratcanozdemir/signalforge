@@ -1,5 +1,6 @@
 //! The four-pole "ladder" low-pass filter with feedback, after Robert Moog's transistor circuit.
 
+use crate::flush::flush;
 use std::f64::consts::PI;
 
 /// Four one-pole low-pass stages in a row, with the output fed back to the input, inverted.
@@ -27,7 +28,7 @@ impl Ladder {
         for s in &mut self.state {
             let v = (x - *s) * gain;
             x = v + *s;
-            *s = x + v;
+            *s = flush(x + v);
         }
         x
     }

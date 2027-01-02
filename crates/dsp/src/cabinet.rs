@@ -4,6 +4,7 @@
 //! curves, not measured from any speaker. A measured impulse response can be loaded in their
 //! place.
 
+use crate::flush::flush;
 use std::f64::consts::PI;
 
 use crate::delay::Delay;
@@ -225,8 +226,8 @@ impl Biquad {
 
     fn advance(&mut self, x: f64) -> f64 {
         let y = self.b[0] * x + self.held[0];
-        self.held[0] = self.b[1] * x - self.a[0] * y + self.held[1];
-        self.held[1] = self.b[2] * x - self.a[1] * y;
+        self.held[0] = flush(self.b[1] * x - self.a[0] * y + self.held[1]);
+        self.held[1] = flush(self.b[2] * x - self.a[1] * y);
         y
     }
 }

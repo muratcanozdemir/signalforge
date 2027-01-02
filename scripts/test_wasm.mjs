@@ -83,5 +83,20 @@ for (const { name, kind, note, steps, set = [], floor = 3 } of playable) {
     speed = Math.max(speed, 2000 / (performance.now() - began));
   }
   assert(speed > floor, `${name}: only ${speed.toFixed(1)} times real time`);
-  console.log(`${name}: wasm matches native (worst ${worst}), ${speed.toFixed(0)}x real time.`);
+
+  // Silence must be as cheap. Filters left to die away can end up in numbers that processors
+  // handle many times more slowly. Let go, wait, and time what is left.
+  if (steps) wasm.set_control(0, 0);
+  else for (let i = 0; i < 16; i++) wasm.note_off(note + i);
+  for (let i = 0; i < 4 * blocks; i++) block(wasm);
+  let quiet = 0;
+  for (let attempt = 0; attempt < 3 && quiet <= floor; attempt++) {
+    const began = performance.now();
+    for (let i = 0; i < blocks; i++) block(wasm);
+    quiet = Math.max(quiet, 2000 / (performance.now() - began));
+  }
+  assert(quiet > floor, `${name}: only ${quiet.toFixed(1)} times real time once quiet`);
+  console.log(
+    `${name}: wasm matches native (worst ${worst}), ${speed.toFixed(0)}x real time, ${quiet.toFixed(0)}x once quiet.`,
+  );
 }

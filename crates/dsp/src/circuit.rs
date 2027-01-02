@@ -4,6 +4,7 @@
 //! The linear parts are inverted once, and again only when a potentiometer moves. Each sample then
 //! needs a matrix times a vector, and Newton's method on the voltages across those parts alone.
 
+use crate::flush::flush;
 use crate::jfet::Jfet;
 use crate::tubes::{self, Triode};
 
@@ -545,9 +546,9 @@ impl Circuit {
                 (amps, _) = self.iterate(&part, &mut v, tries);
             }
         }
-        self.open_before[..P].copy_from_slice(&open);
+        self.open_before[..P].copy_from_slice(&open.map(flush));
         self.before = self.across;
-        self.across[..P].copy_from_slice(&v);
+        self.across[..P].copy_from_slice(&v.map(flush));
         for (value, spread) in x.iter_mut().zip(&self.spread).take(self.rows) {
             for p in 0..P {
                 *value -= spread[p] * amps[p];
@@ -595,7 +596,7 @@ impl Circuit {
             self.prepare(false);
         }
         // The voltages and currents that are fixed before this sample is solved.
-        let mut known = self.sources(input);
+        let mut known = self.sources(flush(input));
         for element in &self.elements {
             if let Element::Capacitor {
                 a,
@@ -628,8 +629,8 @@ impl Circuit {
             {
                 let now = at(&x, *a) - at(&x, *b);
                 let g = 2.0 * *farads / self.step;
-                *amps = g * (now - *volts) - *amps;
-                *volts = now;
+                *amps = flush(g * (now - *volts) - *amps);
+                *volts = flush(now);
             }
         }
     }

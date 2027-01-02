@@ -1,5 +1,6 @@
 //! The effects that come after an amp: tremolo, echo and reverb.
 
+use crate::flush::flush;
 use std::f64::consts::TAU;
 
 use crate::delay::Delay;
@@ -49,7 +50,8 @@ impl Echo {
         let wanted = seconds.min(LONGEST_ECHO) * self.sample_rate;
         self.length += (wanted - self.length) * 20.0 / self.sample_rate;
         let out = self.line.read(self.length - 1.0);
-        self.dark += (out - self.dark) * (1.0 - (-TAU * 3_000.0 / self.sample_rate).exp());
+        let follow = 1.0 - (-TAU * 3_000.0 / self.sample_rate).exp();
+        self.dark = flush(self.dark + (out - self.dark) * follow);
         self.line.push(input + repeats * self.dark);
         out
     }
@@ -94,7 +96,7 @@ impl Reverb {
         for (line, length, dark) in &mut self.combs {
             let out = line.read(*length as f64 - 1.0);
             // Walls soak up treble, so each pass is a little duller.
-            *dark += 0.7 * (out - *dark);
+            *dark = flush(*dark + 0.7 * (out - *dark));
             // The gain that leaves a thousandth after `seconds` of trips round the loop.
             let gain = 10.0_f64.powf(-3.0 * *length as f64 / (seconds * self.sample_rate));
             line.push(input + gain * *dark);
