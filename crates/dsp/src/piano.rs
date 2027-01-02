@@ -65,7 +65,11 @@ impl Instrument for Piano {
         if !velocity.is_finite() || velocity <= 0.0 {
             return self.note_off(note);
         }
-        // The same note again takes its own voice; otherwise the quietest one.
+        // The same note again takes its own voice; otherwise a silent one, else the quietest
+        // released one. A voice just struck has no level yet, but its key is down: without
+        // that, each note of a chord would take the voice of the one before.
+        let loudness =
+            |v: &Voice| v.amp.level() + f64::from(u8::from(v.held && v.amp.active())) * 2.0;
         let slot = self
             .voices
             .iter()
@@ -73,8 +77,7 @@ impl Instrument for Piano {
             .unwrap_or_else(|| {
                 (0..VOICES)
                     .min_by(|&a, &b| {
-                        let level = |i: usize| self.voices[i].amp.level();
-                        level(a).total_cmp(&level(b))
+                        loudness(&self.voices[a]).total_cmp(&loudness(&self.voices[b]))
                     })
                     .unwrap_or(0)
             });

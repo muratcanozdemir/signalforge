@@ -153,3 +153,13 @@ fn bad_values_are_ignored_or_silenced() {
     assert!(limit(100.0) <= 1.0 && limit(-100.0) >= -1.0);
     assert_eq!(limit(0.5), 0.5);
 }
+
+#[test]
+fn the_piano_gives_each_note_of_a_chord_its_own_voice() {
+    let mut piano = Piano::new(RATE);
+    for note in [60, 64, 67] {
+        piano.note_on(note, 0.7);
+    }
+    piano.advance();
+    assert_eq!(piano.active_voices(), 3);
+}
