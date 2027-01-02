@@ -49,3 +49,4 @@ pub mod tract;
 pub mod tubes;
 pub mod vocoder;
 pub mod voice;
+pub mod wind;

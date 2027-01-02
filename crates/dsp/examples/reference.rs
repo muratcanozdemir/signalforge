@@ -1,4 +1,4 @@
-//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid`, `pad`, `organ`, `drums`, `guitar`, `overdrive` `tweed`, `bassman`, `jtm45`, `plexi`, `chime`, `b15`, `svt`, `gk`, `blackface`, `jcm800`, `jc120`, `voice`, `tract`, `vocoder`, `pedals`, `echobox`, `rhodes`, `clavinet` or `chain`.
+//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid`, `pad`, `organ`, `drums`, `guitar`, `overdrive` `tweed`, `bassman`, `jtm45`, `plexi`, `chime`, `b15`, `svt`, `gk`, `blackface`, `jcm800`, `jc120`, `voice`, `tract`, `vocoder`, `pedals`, `echobox`, `rhodes`, `clavinet`, `clarinet`, `flute`, `violin` or `chain`.
 
 use dsp::acid::{Acid, FIRST_STEP};
 use dsp::bass::Bass;
@@ -18,6 +18,7 @@ use dsp::tape::EchoBox;
 use dsp::tract::Tract;
 use dsp::vocoder::Vocoder;
 use dsp::voice::Voice;
+use dsp::wind::{Clarinet, Flute, Violin};
 
 /// The instrument of that name, with something to play.
 fn instrument(name: &str) -> Box<dyn Instrument> {
@@ -145,6 +146,21 @@ fn instrument(name: &str) -> Box<dyn Instrument> {
             let mut clavinet = Clavinet::new(RATE);
             clavinet.note_on(52, 0.8);
             Box::new(clavinet)
+        }
+        "clarinet" => {
+            let mut clarinet = Clarinet::new(RATE);
+            clarinet.note_on(69, 0.8);
+            Box::new(clarinet)
+        }
+        "flute" => {
+            let mut flute = Flute::new(RATE);
+            flute.note_on(69, 0.8);
+            Box::new(flute)
+        }
+        "violin" => {
+            let mut violin = Violin::new(RATE);
+            violin.note_on(69, 0.8);
+            Box::new(violin)
         }
         "chain" => {
             let mut chain = Chain::new(RATE);

@@ -24,6 +24,7 @@ use dsp::tape::EchoBox;
 use dsp::tract::Tract;
 use dsp::vocoder::Vocoder;
 use dsp::voice::Voice;
+use dsp::wind::{Clarinet, Flute, Violin};
 
 /// The size of the block that an AudioWorklet asks for. The output holds left, then right.
 const BLOCK: usize = 128;
@@ -75,6 +76,9 @@ pub extern "C" fn init(sample_rate: f64, kind: u32) {
         28 => Box::new(EchoBox::new(sample_rate)),
         29 => Box::new(Rhodes::new(sample_rate)),
         30 => Box::new(Clavinet::new(sample_rate)),
+        31 => Box::new(Clarinet::new(sample_rate)),
+        32 => Box::new(Flute::new(sample_rate)),
+        33 => Box::new(Violin::new(sample_rate)),
         _ => Box::new(Piano::new(sample_rate)),
     };
     INSTRUMENT.set(Some(instrument));

@@ -227,6 +227,9 @@ const instruments = {
   echobox: { kind: 28, top: 8000, first: 40 },
   rhodes: { kind: 29, top: 4000, first: 48 },
   clavinet: { kind: 30, top: 8000, first: 36 },
+  clarinet: { kind: 31, top: 8000, first: 48 },
+  flute: { kind: 32, top: 8000, first: 60 },
+  violin: { kind: 33, top: 8000, first: 55 },
   chain: { kind: 16, top: 8000, first: 40 },
   drums: { kind: 7, top: 16000, bench: () => [], grid: drumGrid },
 };

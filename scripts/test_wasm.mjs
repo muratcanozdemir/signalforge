@@ -35,6 +35,9 @@ const playable = [
   { name: "echobox", kind: 28, note: 52, set: [[0, 1], [4, 0.05]] },
   { name: "rhodes", kind: 29, note: 60 },
   { name: "clavinet", kind: 30, note: 52 },
+  { name: "clarinet", kind: 31, note: 69 },
+  { name: "flute", kind: 32, note: 69 },
+  { name: "violin", kind: 33, note: 69 },
   // The chain runs an amp and a pedal and every effect at once, so its floor is lower: still twice
   // as fast as it plays. These are the controls that `reference` sets.
   { name: "chain", kind: 16, note: 52, floor: 2, set: [[2, 1], [6, 5], [13, 1], [14, 2], [15, 0.5], [17, 0.5], [20, 0.5]] },
