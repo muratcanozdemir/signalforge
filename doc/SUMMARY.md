@@ -12,7 +12,6 @@
 - [6. Drum machine](06-drum-machine.md)
 - [7. Plucked guitar](07-plucked-guitar.md)
 - [26. Rhodes and Clavinet](26-rhodes-clavinet.md)
-- [27. Clarinet, flute and violin](27-winds-bows.md)
 
 # Pedals and amps
 
@@ -32,6 +31,13 @@
 - [21. Singing voice](21-singing-voice.md)
 - [22. Vocal tract](22-vocal-tract.md)
 - [23. Vocoder](23-vocoder.md)
+
+# The orchestra
+
+- [27. Woodwinds](27-woodwinds.md)
+- [29. Brass](29-brass.md)
+- [30. Strings](30-strings.md)
+- [31. Percussion](31-percussion.md)
 
 # Put them together
 

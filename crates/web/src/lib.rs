@@ -14,6 +14,7 @@ use dsp::guitar::Guitar;
 use dsp::instrument::Instrument;
 use dsp::keys::{Clavinet, Rhodes};
 use dsp::measure;
+use dsp::orchestra::Orchestra;
 use dsp::organ::Organ;
 use dsp::output::limit;
 use dsp::overdrive::{Overdrive, OverdriveBench};
@@ -80,6 +81,7 @@ pub extern "C" fn init(sample_rate: f64, kind: u32) {
         31 => Box::new(Clarinet::new(sample_rate)),
         32 => Box::new(Flute::new(sample_rate)),
         33 => Box::new(Violin::new(sample_rate)),
+        34 => Box::new(Orchestra::new(sample_rate)),
         _ => Box::new(Piano::new(sample_rate)),
     };
     INSTRUMENT.set(Some(instrument));
