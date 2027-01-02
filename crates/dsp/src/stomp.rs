@@ -57,7 +57,8 @@ impl Wah {
             treadle
         };
         // A foot cannot jump.
-        self.toe += (wanted - self.toe) * 60.0 / sample_rate;
+        // Heel down, the way there shrinks for ever.
+        self.toe = flush(self.toe + (wanted - self.toe) * 60.0 / sample_rate);
         self.advance(input, self.toe, sample_rate)
     }
 }
@@ -124,22 +125,31 @@ const EMITTER: usize = 7;
 const WIPER: usize = 8;
 const PICKUP: usize = 9;
 const OUT: usize = 10;
+const KNOB: usize = 11;
+/// The guitar's own volume pot, in ohms.
+const POT: f64 = 250_000.0;
 
 /// The Fuzz Face's two transistors and the few parts round them.
 pub struct FuzzCircuit {
     pub circuit: Circuit,
     above: usize,
     below: usize,
+    /// The guitar's volume pot: from the pickup to its wiper, and from there to ground.
+    over_wiper: usize,
+    under_wiper: usize,
 }
 
 impl FuzzCircuit {
     pub fn new(rate: f64) -> Self {
         // ANCHOR: fuzz
-        let mut c = Circuit::new(10, rate);
+        let mut c = Circuit::new(11, rate);
         c.input(IN);
-        // The pickup's own resistance matters: the fuzz loads the guitar heavily.
+        // The guitar is part of the circuit, for the fuzz loads it heavily: its pickup's own
+        // resistance, and its volume pot, here turned right up.
         c.resistor(IN, PICKUP, 6_800.0);
-        c.capacitor(PICKUP, BASE, 2.2e-6);
+        let over_wiper = c.resistor(PICKUP, KNOB, 1.0);
+        let under_wiper = c.resistor(KNOB, GROUND, POT);
+        c.capacitor(KNOB, BASE, 2.2e-6);
         // Two transistors, the first's collector wired straight to the second's base.
         c.bjt(GERMANIUM_FIRST, BASE, FIRST, GROUND);
         c.resistor(BATTERY, FIRST, 33_000.0);
@@ -163,7 +173,19 @@ impl FuzzCircuit {
             circuit: c,
             above,
             below,
+            over_wiper,
+            under_wiper,
         }
+    }
+
+    /// The guitar's volume knob, 0 to 1. Turned down, it puts resistance between the pickup and
+    /// the pedal.
+    pub fn set_volume(&mut self, volume: f64) {
+        // An audio taper: half way round is a quarter of the resistance.
+        let share = volume * volume;
+        self.circuit
+            .set_resistor(self.over_wiper, POT * (1.0 - share));
+        self.circuit.set_resistor(self.under_wiper, POT * share);
     }
 
     /// 0 to 1. At 1 the capacitor takes all the emitter's signal to ground, and the gain is
@@ -198,6 +220,10 @@ impl Fuzz {
 
     pub fn set(&mut self, fuzz: f64) {
         self.circuit.set_fuzz(fuzz);
+    }
+
+    pub fn set_volume(&mut self, volume: f64) {
+        self.circuit.set_volume(volume);
     }
 
     pub fn advance(&mut self, volts: f64) -> f64 {
@@ -272,6 +298,7 @@ impl Instrument for Pedals {
     fn set(&mut self, control: usize, value: f64) {
         self.controls.set(control, value);
         match control {
+            VOLUME => self.fuzz.set_volume(self.controls.get(VOLUME)),
             FUZZ_AMOUNT => self.fuzz.set(self.controls.get(FUZZ_AMOUNT)),
             PHRASE => self.guitar.set(crate::guitar::PHRASE, value),
             _ => {}
@@ -281,7 +308,11 @@ impl Instrument for Pedals {
     fn advance(&mut self) -> f64 {
         let c = self.controls;
         let rate = self.sample_rate;
-        let mut x = c.get(VOLUME) * self.guitar.advance();
+        let mut x = self.guitar.advance();
+        // With the fuzz in, the volume pot is part of its circuit; without, it only turns down.
+        if c.get(FUZZ) < 0.5 {
+            x *= c.get(VOLUME) * c.get(VOLUME);
+        }
         if c.get(WAH) >= 0.5 {
             x = self.wah.under_foot(x, c.get(TREADLE), c.get(ROCK), rate);
         }

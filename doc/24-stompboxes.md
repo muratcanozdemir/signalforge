@@ -112,7 +112,8 @@ takes gain away.
 The same pedal is famous for two habits, and both come out of the circuit:
 
 - **It loads the guitar.** Its input is a low resistance, so the pickup's own resistance matters.
-- **It cleans up.** Turn the guitar's volume down and the fuzz all but goes. Try it above.
+- **It cleans up.** Turn the guitar's volume down and the fuzz all but goes: the guitar's own volume
+  pot, now standing between pickup and pedal, starves its input. Try it above.
 
 ## The wah
 

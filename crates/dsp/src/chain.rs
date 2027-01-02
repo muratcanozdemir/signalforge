@@ -1,5 +1,5 @@
-//! Everything in one line: an instrument, the overdrive pedal, an amp with its speaker, and the
-//! effects after it.
+//! Everything in one line: an instrument, the pedals, an amp with its speaker, and the effects
+//! after it.
 
 use crate::bass::Bass;
 use crate::cabinet::{Cabinet, Impulse};

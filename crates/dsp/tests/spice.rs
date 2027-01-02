@@ -1471,7 +1471,7 @@ fn fuzz_face() {
     // up the difference.
     let heat = 0.025_85 / 0.025_865;
     let netlist = format!(
-        "{}Rp in pickup 6800\nC1 pickup base 2.2u\nQ1 first base 0 one\nR1 supply first 33k\n\
+        "{}Rp in pickup 6800\nRt pickup knob 1\nRb2 knob 0 250k\nC1 knob base 2.2u\nQ1 first base 0 one\nR1 supply first 33k\n\
          Q2 second first emitter two\nR2 second tap 8200\nR3 tap supply 470\nVs supply 0 9\n\
          Rf emitter base 100k\nRa emitter wiper 200\nRb wiper 0 800\nCf wiper 0 20u\n\
          Co tap out 0.01u\nRv out 0 500k\n\

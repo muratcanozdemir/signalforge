@@ -164,7 +164,7 @@ fn instrument(name: &str) -> Box<dyn Instrument> {
         }
         "chain" => {
             let mut chain = Chain::new(RATE);
-            // The heaviest there is: pedal, the AC30 and every effect.
+            // A heavy load: the overdrive, the AC30 and everything after it.
             for (control, value) in [
                 (chain::PEDAL, 1.0),
                 (chain::AMP, 5.0),

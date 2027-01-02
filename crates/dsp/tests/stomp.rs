@@ -88,6 +88,39 @@ fn the_fuzz_knob_sets_the_gain() {
     );
 }
 
+/// How much of the sound is not the note itself: what the fuzz adds to a sine.
+fn added(volume: f64) -> f64 {
+    let rate = 4.0 * RATE;
+    let mut fuzz = FuzzCircuit::new(rate);
+    fuzz.set_fuzz(0.8);
+    fuzz.set_volume(volume);
+    let n = rate as usize;
+    let heard: Vec<f64> = (0..2 * n)
+        .map(|i| fuzz.advance(0.1 * (TAU * 220.0 * i as f64 / rate).sin()))
+        .collect();
+    // A whole second holds whole turns of the note, so its sine can be measured and taken out.
+    let settled = &heard[n..];
+    let (re, im) = settled
+        .iter()
+        .enumerate()
+        .fold((0.0, 0.0), |(re, im), (i, y)| {
+            let a = TAU * 220.0 * i as f64 / rate;
+            (re + y * a.cos(), im + y * a.sin())
+        });
+    let note = 2.0 * (re * re + im * im) / (n as f64 * n as f64);
+    let all = settled.iter().map(|y| y * y).sum::<f64>() / n as f64;
+    ((all - note).max(0.0) / all).sqrt()
+}
+
+#[test]
+fn the_fuzz_cleans_up_when_the_guitar_is_turned_down() {
+    let (full, low) = (added(1.0), added(0.2));
+    assert!(
+        full > 0.25 && low < 0.1,
+        "{full} at full, {low} turned down"
+    );
+}
+
 #[test]
 fn every_pedal_in_stays_finite_and_falls_quiet() {
     let mut pedals = Pedals::new(RATE);

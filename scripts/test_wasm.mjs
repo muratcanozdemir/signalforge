@@ -38,7 +38,7 @@ const playable = [
   { name: "clarinet", kind: 31, note: 69 },
   { name: "flute", kind: 32, note: 69 },
   { name: "violin", kind: 33, note: 69 },
-  // The chain runs an amp and a pedal and every effect at once, so its floor is lower: still twice
+  // The chain runs an amp, a pedal and the effects after them at once, so its floor is lower: still twice
   // as fast as it plays. These are the controls that `reference` sets.
   { name: "chain", kind: 16, note: 52, floor: 2, set: [[2, 1], [6, 5], [13, 1], [14, 2], [15, 0.5], [17, 0.5], [20, 0.5]] },
   // A sequencer: the note is one step of its pattern, not a key.

@@ -1,7 +1,7 @@
 # Signalforge
 
-Well-known synthesizer sounds and famous amps, built from scratch in Rust and playable in the
-browser.
+Well-known synthesizer sounds, instruments, pedals and famous amps, built from scratch in Rust
+and playable in the browser.
 
 **Read and play:** <https://muratcanozdemir.github.io/signalforge/>
 
@@ -40,6 +40,7 @@ browser.
 
 The guitar and the bass guitar can play by themselves. The amps drive a modelled speaker, and
 each amp page can instead load a cabinet impulse response of your own, which stays in your browser.
+You can measure one with the page made for that.
 
 The pages are modelled on the instruments they name. They have not been measured against the
 hardware, and use none of its factory sounds. Product names belong to their owners.

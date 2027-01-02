@@ -42,6 +42,9 @@ Start with volume near 0.3 and pick notes, then turn it to 0.8 and hit two strin
 A recording should be a **dry** one, straight from an instrument. It stays in your browser, and
 the first minute is played round and round.
 
+The built-in speakers are drawn by hand. **Your own speaker** takes an impulse response instead,
+and you can [measure one](28-measure-speaker.md).
+
 ## Compare
 
 A tweed Deluxe of 1959 has been
