@@ -43,6 +43,35 @@ Barber's *Adagio for Strings* is for strings alone.
 <p><a href="https://www.youtube.com/watch?v=XXLLFukDsvw">Open the recording on YouTube</a></p>
 </div>
 
+## Together
+
+Pachelbel's *Canon*: one line, taken up by the first violins, then the second, then the violas,
+each a turn later, over eight notes in the cellos and basses that go round and round. A harp
+fills in.
+
+<div class="synth" data-instrument="ensemble">
+<button type="button" class="start">Start sound</button>
+<p>
+<label>Plays <select class="plays" data-control="0">
+<option value="0">nothing yet</option>
+<option value="3">Canon</option>
+</select></label>
+<label>Room <select data-control="8">
+<option value="0" selected>a small room</option>
+<option value="1">a concert hall</option>
+</select></label>
+<label>Echo <input type="range" data-control="5" min="0" max="1" step="0.05" value="0.4"> <output></output></label>
+<label>Speed <input type="range" data-control="7" min="0.5" max="1.5" step="0.05" value="1"> <output></output></label>
+<label>Volume <input type="range" data-control="6" min="0" max="1" step="0.05" value="0.6"> <output></output></label>
+</p>
+</div>
+
+Hear an orchestra play it:
+
+<div class="clip" data-video="TfbxBHshlqk" data-start="0" data-end="90">
+<p><a href="https://www.youtube.com/watch?v=TfbxBHshlqk">Open the recording on YouTube</a></p>
+</div>
+
 ## How the sound is made
 
 Each bowed note is a wave with the strengths of harmonics measured from real notes, as for the

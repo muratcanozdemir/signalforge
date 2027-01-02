@@ -48,6 +48,34 @@ woodwinds first.
 <p><a href="https://www.youtube.com/watch?v=waP1N446Zb0">Open the recording on YouTube</a></p>
 </div>
 
+## Together
+
+Grieg's *Morning Mood* passes one tune between flute and oboe over held chords from the
+clarinets and bassoon. It is arranged here for those five players, in a small room.
+
+<div class="synth" data-instrument="ensemble">
+<button type="button" class="start">Start sound</button>
+<p>
+<label>Plays <select class="plays" data-control="0">
+<option value="0">nothing yet</option>
+<option value="1">Morning Mood</option>
+</select></label>
+<label>Room <select data-control="8">
+<option value="0" selected>a small room</option>
+<option value="1">a concert hall</option>
+</select></label>
+<label>Echo <input type="range" data-control="5" min="0" max="1" step="0.05" value="0.4"> <output></output></label>
+<label>Speed <input type="range" data-control="7" min="0.5" max="1.5" step="0.05" value="1"> <output></output></label>
+<label>Volume <input type="range" data-control="6" min="0" max="1" step="0.05" value="0.6"> <output></output></label>
+</p>
+</div>
+
+Hear an orchestra play it:
+
+<div class="clip" data-video="xs3WFkrblRM" data-start="0" data-end="60">
+<p><a href="https://www.youtube.com/watch?v=xs3WFkrblRM">Open the recording on YouTube</a></p>
+</div>
+
 ## How the sound is made
 
 A held note repeats, and anything that repeats is a sum of **harmonics**: sines at once, twice,

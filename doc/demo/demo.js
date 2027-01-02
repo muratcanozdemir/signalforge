@@ -234,6 +234,7 @@ const instruments = {
   brass: { kind: 34, top: 8000, first: 48 },
   strings: { kind: 34, top: 8000, first: 48 },
   percussion: { kind: 34, top: 12000, first: 60 },
+  ensemble: { kind: 35, top: 8000, pad: stagePicture, keys: false },
   // The small tweed, through whatever speaker is measured.
   measure: { kind: 11, top: 8000, first: 40, pad: measureSpeaker },
   chain: { kind: 16, top: 8000, first: 40 },
@@ -744,13 +745,67 @@ function measureSpeaker(root, audio) {
   });
 }
 
+// Where each of the orchestra's instruments sits, as the module numbers them, and its family.
+const SEATS = [
+  [0, "piccolo", 150, 228, 0], [1, "flute", 230, 228, 0], [2, "oboe", 310, 228, 0], [3, "cor anglais", 392, 228, 0],
+  [4, "clarinet", 190, 166, 0], [5, "bass clarinet", 278, 166, 0], [6, "bassoon", 368, 166, 0], [7, "contrabassoon", 466, 166, 0],
+  [8, "horns", 130, 104, 1], [9, "trumpets", 248, 104, 1], [10, "trombones", 352, 104, 1], [11, "tuba", 454, 104, 1],
+  [12, "violins", 130, 302, 2], [13, "violas", 392, 296, 2], [14, "cellos", 496, 302, 2], [15, "basses", 578, 246, 2], [16, "harp", 56, 246, 2],
+  [17, "timpani", 100, 36, 3], [18, "snare", 180, 36, 3], [19, "bass drum", 254, 36, 3], [20, "cymbal", 332, 36, 3], [21, "tam-tam", 408, 36, 3],
+  [22, "triangle", 486, 36, 3], [23, "tambourine", 572, 36, 3], [24, "glockenspiel", 568, 104, 3], [25, "xylophone", 576, 172, 3],
+  [26, "marimba", 44, 104, 3], [27, "vibraphone", 48, 172, 3], [28, "bells", 30, 36, 3],
+];
+const FAMILY_COLOURS = ["#3a9d5d", "#d08a1e", "#b5473a", "#5a72c8"];
+
+/** The orchestra seen from above: each player lights up as it plays. */
+function stagePicture(root, audio) {
+  const figure = document.createElement("figure");
+  const element = document.createElement("canvas");
+  element.width = 640;
+  element.height = 360;
+  element.className = "stage";
+  element.setAttribute("aria-label", "The orchestra on its stage, each instrument lit while it plays");
+  const caption = document.createElement("figcaption");
+  caption.textContent = "Who is playing, seen from above. The conductor is at the front.";
+  figure.append(element, caption);
+  root.append(figure);
+  const c = element.getContext("2d");
+  const draw = (levels) => {
+    const colour = getComputedStyle(root).color;
+    c.clearRect(0, 0, element.width, element.height);
+    c.font = "13px sans-serif";
+    c.textAlign = "center";
+    let playing = 0;
+    for (const [number, name, x, y, family] of SEATS) {
+      // A quiet player is still plainly lit.
+      const level = Math.min(1, Math.sqrt(levels[number] ?? 0));
+      const lit = level > 0.03;
+      playing += lit;
+      c.globalAlpha = lit ? 0.35 + 0.65 * level : 0.18;
+      c.fillStyle = lit ? FAMILY_COLOURS[family] : colour;
+      c.beginPath();
+      c.arc(x, y, lit ? 9 + 9 * level : 7, 0, 2 * Math.PI);
+      c.fill();
+      c.globalAlpha = lit ? 1 : 0.5;
+      c.fillStyle = colour;
+      c.fillText(name, x, y + 31);
+    }
+    c.globalAlpha = 0.5;
+    c.fillRect(300, 348, 40, 6);
+    c.globalAlpha = 1;
+    root.dataset.playing = playing;
+  };
+  draw([]);
+  audio.node.port.onmessage = ({ data }) => draw(data);
+}
+
 /** A phrase comes round again until it is told to stop, and can then be started again. */
 function playButton(root) {
   const plays = root.querySelector("select.plays");
   if (!plays) return;
   const button = document.createElement("button");
   button.type = "button";
-  let last = "1";
+  let last = [...plays.options].find((option) => option.value !== "0").value;
   const show = () => {
     if (plays.value !== "0") last = plays.value;
     button.textContent = plays.value === "0" ? "Start playing" : "Stop playing";
@@ -764,7 +819,7 @@ function playButton(root) {
   show();
 }
 
-function setUp(root, audio, { top, first, bench, grid, pad, preset = [] }) {
+function setUp(root, audio, { top, first, bench, grid, pad, keys = true, preset = [] }) {
   const inputs = [...root.querySelectorAll("[data-control]")];
   const apply = (input) => audio.send("set_control", Number(input.dataset.control), Number(input.value));
   sliders(root, apply);
@@ -779,7 +834,7 @@ function setUp(root, audio, { top, first, bench, grid, pad, preset = [] }) {
   grid?.(root, audio);
   pad?.(root, audio);
   if (!bench) {
-    keyboard(root, audio, first);
+    if (keys) keyboard(root, audio, first);
     plot(root, audio, top, () => []);
     return;
   }

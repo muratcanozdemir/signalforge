@@ -17,6 +17,11 @@ pub trait Instrument {
     fn impulse(&mut self, _samples: usize) -> &mut [f32] {
         &mut []
     }
+    /// How loudly each of the orchestra's instruments is playing now, for a picture of the
+    /// players. Empty for everything else.
+    fn stage(&mut self) -> &[f32] {
+        &[]
+    }
     /// Left and right. Only instruments with width need to say otherwise.
     fn advance_stereo(&mut self) -> (f64, f64) {
         let x = self.advance();

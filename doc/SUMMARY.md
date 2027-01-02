@@ -38,6 +38,7 @@
 - [29. Brass](29-brass.md)
 - [30. Strings](30-strings.md)
 - [31. Percussion](31-percussion.md)
+- [32. The whole orchestra](32-full-orchestra.md)
 
 # Put them together
 

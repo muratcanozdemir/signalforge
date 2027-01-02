@@ -16,7 +16,8 @@ own gets made. [Match the sound](14-match-the-sound.md) turns that into a game.
 
 The part called [The orchestra](27-woodwinds.md) has a page for each section:
 [woodwinds](27-woodwinds.md), [brass](29-brass.md), [strings](30-strings.md) and
-[percussion](31-percussion.md).
+[percussion](31-percussion.md). It ends with
+[the whole orchestra](32-full-orchestra.md) playing together.
 
 On the pages with a guitar or bass guitar, **Plays** lets it play by itself, which sounds far more
 like a player than computer keys do. **Stop playing** ends it.

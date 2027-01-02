@@ -116,6 +116,11 @@ try {
         continue;
       }
       const playable = await run(`!!${root}.querySelector(".keys")`);
+      // With no keys, what there is to hear is whoever is told to play.
+      if (!playable && (await run(`!!${root}.querySelector("select.plays")`))) {
+        await run(`(() => { const s = ${root}.querySelector("select.plays"); s.value = s.options[s.options.length - 1].value; s.dispatchEvent(new Event("change")); })()`);
+        await until(`players lit on ${page} #${i}`, () => run(`!${root}.querySelector("canvas.stage") || Number(${root}.dataset.playing) > 0`));
+      }
       // Switching on may thump. Wait for silence, so that what is heard next is the note.
       if (playable) await until(`quiet on ${page} #${i}`, () => run(`Number(${root}.dataset.peak) < 0.005`));
       if (playable) await key("keyDown", "a");
@@ -286,14 +291,19 @@ try {
       // A guitar that plays by itself must be heard with no key held.
       const phrases = `${root}.querySelector("select.plays")`;
       if (await run(`!!${phrases}`)) {
-        await run(`(() => { const s = ${phrases}; s.value = "2"; s.dispatchEvent(new Event("change")); })()`);
+        const chosen = await run(`(() => {
+          const s = ${phrases};
+          s.value = [...s.options].some((o) => o.value === "2") ? "2" : s.options[s.options.length - 1].value;
+          s.dispatchEvent(new Event("change"));
+          return s.value;
+        })()`);
         await until(`the phrase on ${page} #${i}`, () => run(`Number(${root}.dataset.peak) > 0.05`));
         const button = `${phrases}.parentElement.querySelector("select.plays + button")`;
         await run(`${button}.click()`);
         await until(`quiet after stopping on ${page} #${i}`, () => run(`Number(${root}.dataset.peak) < 0.005`));
         await run(`${button}.click()`);
         await until(`the phrase again on ${page} #${i}`, () => run(`Number(${root}.dataset.peak) > 0.05`));
-        assert.equal(await run(`${phrases}.value`), "2", `${page} #${i} started another phrase`);
+        assert.equal(await run(`${phrases}.value`), chosen, `${page} #${i} started another phrase`);
         await run(`${button}.click()`);
         console.log(`${page} #${i}: plays by itself, stops and starts again`);
       }

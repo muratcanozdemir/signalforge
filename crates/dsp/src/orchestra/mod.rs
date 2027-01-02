@@ -7,8 +7,12 @@
 #[allow(clippy::approx_constant)]
 mod tables;
 
+pub mod ensemble;
+mod score;
+
 use std::f64::consts::TAU;
 
+use crate::delay::Delay;
 use crate::flush::flush;
 use crate::fx::Reverb;
 use crate::instrument::{Controls, Instrument, frequency};
@@ -72,7 +76,7 @@ struct Voicing {
     read: i16,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy)]
 enum Struck {
     Harp,
     Timpani,
@@ -88,6 +92,8 @@ enum Struck {
     Vibraphone,
     TubularBells,
     Celesta,
+    /// A bowed string plucked instead: the harmonics measured for the bow, left to die.
+    Pizzicato(&'static Sustained),
 }
 
 enum Source {
@@ -96,7 +102,7 @@ enum Source {
 }
 
 /// The number of instruments, as the pages' lists count them from 0.
-pub const INSTRUMENTS: usize = 30;
+pub const INSTRUMENTS: usize = 32;
 
 /// Each instrument's source and the lowest and highest note it has.
 fn instrument(number: usize) -> (Source, u8, u8) {
@@ -137,7 +143,10 @@ fn instrument(number: usize) -> (Source, u8, u8) {
         26 => struck(Struck::Marimba, 45, 96),
         27 => struck(Struck::Vibraphone, 53, 89),
         28 => struck(Struck::TubularBells, 60, 77),
-        _ => struck(Struck::Celesta, 60, 108),
+        29 => struck(Struck::Celesta, 60, 108),
+        // The cellos and basses plucked.
+        30 => struck(Struck::Pizzicato(&tables::CELLO), 36, 72),
+        _ => struck(Struck::Pizzicato(&tables::DOUBLEBASS), 28, 60),
     }
 }
 
@@ -179,6 +188,14 @@ enum State {
 
 struct Voice {
     state: State,
+    /// Which instrument, and which of the notes ever started this is.
+    instrument: usize,
+    serial: u64,
+    /// -1 is left, 1 is right.
+    pan: f64,
+    gain: f64,
+    /// How hard the player blows, if the note has its own; otherwise the page's slider says.
+    touch: Option<f64>,
     /// The key that started it.
     key: u8,
     down: bool,
@@ -210,6 +227,11 @@ impl Voice {
     fn new() -> Self {
         Voice {
             state: State::Silent,
+            instrument: 0,
+            serial: 0,
+            pan: 0.0,
+            gain: 1.0,
+            touch: None,
             key: 0,
             down: false,
             age: 0.0,
@@ -241,6 +263,9 @@ fn draw(table: &mut [f32], strengths: &[f64; HARMONICS], below: usize) {
     let scale = 1.0 / power.sqrt().max(1e-9);
     for (k, &strength) in strengths.iter().take(below).enumerate() {
         let n = (k + 1) as f64;
+        if strength * scale < 2e-4 {
+            continue;
+        }
         // Each harmonic starts at its own place, or they would all peak at once. The same places
         // serve the soft wave and the loud, so that mixing the two never cancels.
         let start = n * n * 0.41;
@@ -255,12 +280,16 @@ fn draw(table: &mut [f32], strengths: &[f64; HARMONICS], below: usize) {
 }
 // ANCHOR_END: wave
 
-fn read(table: &[f32], phase: f64) -> f64 {
+/// Both waves at the same place, which is found only once.
+fn read(soft: &[f32], loud: &[f32], phase: f64) -> (f64, f64) {
     let at = phase * TABLE as f64;
     let i = at as usize;
-    let a = f64::from(table[i % TABLE]);
-    let b = f64::from(table[(i + 1) % TABLE]);
-    a + (b - a) * (at - i as f64)
+    let (first, next, share) = (i % TABLE, (i + 1) % TABLE, at - i as f64);
+    let between = |table: &[f32]| {
+        let a = f64::from(table[first]);
+        a + (f64::from(table[next]) - a) * share
+    };
+    (between(soft), between(loud))
 }
 
 /// A tune made up for these pages: steps above the home note, and beats.
@@ -308,18 +337,69 @@ pub const NOISE: usize = 4;
 pub const HALL: usize = 5;
 pub const VOLUME: usize = 6;
 pub const PLAYS: usize = 7;
+/// 0 for a small room, 1 for a concert hall.
+pub const ROOM: usize = 8;
+
+/// A room: a moment before the first echo comes back, then echoes that blur into each other and
+/// fade.
+struct Room {
+    /// Samples before the walls are heard.
+    gap: usize,
+    before: Delay,
+    sides: [Reverb; 2],
+    /// Seconds to fall 60 dB.
+    decay: f64,
+    /// How strong the echoes are, for the same setting of the slider.
+    wet: f64,
+}
+
+impl Room {
+    fn new(sample_rate: f64, gap: f64, size: f64, decay: f64, wet: f64) -> Self {
+        let gap = (gap * sample_rate) as usize;
+        Room {
+            gap,
+            before: Delay::new(gap + 1),
+            sides: [
+                Reverb::sized(sample_rate, size, 0.0),
+                Reverb::sized(sample_rate, size, 1.3),
+            ],
+            decay,
+            wet,
+        }
+    }
+
+    // ANCHOR: room
+    /// The echoes of this sound, on the left and on the right.
+    fn advance(&mut self, sound: f64) -> (f64, f64) {
+        let late = self.before.read(self.gap.saturating_sub(1) as f64);
+        self.before.push(sound);
+        let [left, right] = &mut self.sides;
+        (
+            self.wet * left.advance(late, self.decay),
+            self.wet * right.advance(late, self.decay),
+        )
+    }
+    // ANCHOR_END: room
+}
 
 pub struct Orchestra {
     sample_rate: f64,
-    controls: Controls<8>,
-    voices: [Voice; VOICES],
-    hall: [Reverb; 2],
+    controls: Controls<9>,
+    voices: Vec<Voice>,
+    started: u64,
+    /// The small room and the concert hall.
+    rooms: [Room; 2],
     phrase: Phrase,
     noise: u32,
 }
 
 impl Orchestra {
     pub fn new(sample_rate: f64) -> Self {
+        Self::with_voices(sample_rate, VOICES)
+    }
+
+    /// An orchestra that can sound this many notes at once.
+    fn with_voices(sample_rate: f64, voices: usize) -> Self {
         Orchestra {
             sample_rate,
             controls: Controls::new([
@@ -331,9 +411,14 @@ impl Orchestra {
                 (0.0, 1.0, 0.3),
                 (0.0, 1.0, 0.5),
                 (0.0, 3.0, 0.0),
+                (0.0, 1.0, 0.0),
             ]),
-            voices: std::array::from_fn(|_| Voice::new()),
-            hall: [Reverb::new(sample_rate, 0.0), Reverb::new(sample_rate, 1.3)],
+            voices: (0..voices).map(|_| Voice::new()).collect(),
+            started: 0,
+            rooms: [
+                Room::new(sample_rate, 0.004, 0.45, 0.6, 0.6),
+                Room::new(sample_rate, 0.028, 1.7, 2.6, 0.9),
+            ],
             phrase: Phrase::default(),
             noise: 0x2545_f491,
         }
@@ -348,23 +433,32 @@ impl Orchestra {
     }
 
     /// The voice for a new note: the same key's, a silent one, or the quietest.
-    fn free(&self, key: u8) -> usize {
+    fn free(&self, key: Option<u8>) -> usize {
         let same = self
             .voices
             .iter()
-            .position(|v| v.state != State::Silent && v.key == key);
+            .position(|v| v.state != State::Silent && Some(v.key) == key);
         let silent = self.voices.iter().position(|v| v.state == State::Silent);
         same.or(silent).unwrap_or_else(|| {
             let quiet = |v: &Voice| if v.down { v.level + 10.0 } else { v.level };
-            (0..VOICES)
+            (0..self.voices.len())
                 .min_by(|&a, &b| quiet(&self.voices[a]).total_cmp(&quiet(&self.voices[b])))
                 .unwrap_or(0)
         })
     }
 
+    /// A key pressed, on the instrument the page has chosen.
     fn start(&mut self, key: u8, velocity: f64) {
+        let number = self.controls.get(INSTRUMENT).round() as usize;
+        let section = self.controls.get(SECTION).round() as usize;
+        let i = self.free(Some(key));
+        self.sound_note(i, number, section, key, velocity);
+    }
+
+    /// Starts `key` on instrument `number`, with `section` players, in voice `i`.
+    fn sound_note(&mut self, i: usize, number: usize, section: usize, key: u8, velocity: f64) {
         let rate = self.sample_rate;
-        let (source, lowest, highest) = instrument(self.controls.get(INSTRUMENT).round() as usize);
+        let (source, lowest, highest) = instrument(number);
         // A key outside the instrument's range moves by octaves into it.
         let mut note = key;
         while note < lowest {
@@ -373,10 +467,14 @@ impl Orchestra {
         while note > highest {
             note -= 12;
         }
-        let i = self.free(key);
-        let section = self.controls.get(SECTION).round() as usize;
+        self.started += 1;
         let voice = &mut self.voices[i];
         let fresh = voice.state == State::Silent;
+        voice.instrument = number;
+        voice.serial = self.started;
+        voice.pan = 0.0;
+        voice.gain = 1.0;
+        voice.touch = None;
         voice.key = key;
         voice.down = true;
         voice.age = 0.0;
@@ -514,7 +612,8 @@ impl Orchestra {
                     }
                     // The upper harmonics arrive after the lower ones, as the player leans in.
                     let there = (voice.level / voice.velocity).min(1.0);
-                    let bright = (touch * (0.5 + 0.5 * voice.velocity) * there * there).min(1.0);
+                    let hard = voice.touch.unwrap_or(touch * (0.5 + 0.5 * voice.velocity));
+                    let bright = (hard * there * there).min(1.0);
                     // Vibrato comes in once the note has settled.
                     let depth = 0.012 * vibrato * ((voice.age - 0.2) * 2.5).clamp(0.0, 1.0);
                     let size = voice.level / (voice.count as f64).sqrt();
@@ -523,25 +622,27 @@ impl Orchestra {
                         if player.wobble >= 1.0 {
                             player.wobble -= 1.0;
                         }
-                        let wave = (TAU * player.wobble).sin();
+                        // Two parabolas make a wave near enough to a sine, for far less work.
+                        let t = 2.0 * player.wobble - 1.0;
+                        let wave = 4.0 * t * (1.0 - t.abs());
                         player.phase += voice.pitch * player.detune * (1.0 + depth * wave) / rate;
                         if player.phase >= 1.0 {
                             player.phase -= 1.0;
                         }
                         let joined = ((voice.age - player.late) * 40.0).clamp(0.0, 1.0);
-                        let soft = read(&voice.soft, player.phase);
-                        let loud = read(&voice.loud, player.phase);
+                        let (soft, loud) = read(&voice.soft, &voice.loud, player.phase);
                         let swell = 1.0 + 4.0 * depth * wave;
                         let x = (soft + (loud - soft) * bright) * swell * joined * size;
-                        left += x * (1.0 - player.pan);
-                        right += x * (1.0 + player.pan);
+                        let x = x * voice.gain;
+                        left += x * (1.0 - player.pan) * (1.0 - voice.pan);
+                        right += x * (1.0 + player.pan) * (1.0 + voice.pan);
                     }
                     // The breath or bow: noise with its very top and bottom taken off.
                     let white = 2.0 * Self::chance(&mut self.noise) - 1.0;
                     voice.low = flush(voice.low + (white - voice.low) * 0.3);
-                    let air = 4.0 * breathing * voice.breath * voice.low * voice.level;
-                    left += air;
-                    right += air;
+                    let air = 4.0 * breathing * voice.breath * voice.low * voice.level * voice.gain;
+                    left += air * (1.0 - voice.pan);
+                    right += air * (1.0 + voice.pan);
                 }
                 State::Struck => {
                     voice.age += 1.0 / rate;
@@ -570,20 +671,18 @@ impl Orchestra {
                         voice.state = State::Silent;
                         voice.level = 0.0;
                     }
-                    left += x;
-                    right += x;
+                    let x = x * voice.gain;
+                    left += x * (1.0 - voice.pan);
+                    right += x * (1.0 + voice.pan);
                 }
             }
         }
         let volume = self.controls.get(VOLUME);
         let (left, right) = (0.3 * volume * left, 0.3 * volume * right);
-        let wet = 0.6 * self.controls.get(HALL);
-        let mono = 0.5 * (left + right);
-        let [a, b] = &mut self.hall;
-        (
-            left + wet * a.advance(mono, 1.8),
-            right + wet * b.advance(mono, 1.8),
-        )
+        let amount = self.controls.get(HALL);
+        let room = &mut self.rooms[self.controls.get(ROOM).round() as usize];
+        let (a, b) = room.advance(0.5 * (left + right));
+        (left + amount * a, right + amount * b)
     }
 }
 
@@ -689,6 +788,13 @@ fn strike(voice: &mut Voice, what: Struck, note: u8, velocity: f64, rate: f64) {
                 (17.0, 0.25, 1.0),
             ] {
                 add(pitch * 2.0 * odd * odd / 81.0, size, seconds);
+            }
+        }
+        Struck::Pizzicato(of) => {
+            let long = (1.2 * (110.0 / pitch).powf(0.4)).clamp(0.3, 1.8);
+            for (k, size) in harmonics(of, note, 0.4).into_iter().take(20).enumerate() {
+                let n = (k + 1) as f64;
+                add(pitch * n, size / n.sqrt(), long / n);
             }
         }
         Struck::Celesta => {

@@ -7,6 +7,7 @@ use dsp::drums::{self, Drums};
 use dsp::guitar::Guitar;
 use dsp::instrument::Instrument;
 use dsp::keys::{Clavinet, Rhodes};
+use dsp::orchestra::ensemble::{self as band, Ensemble};
 use dsp::orchestra::{self as orch, Orchestra};
 use dsp::organ::Organ;
 use dsp::output::limit;
@@ -175,6 +176,13 @@ fn instrument(name: &str) -> Box<dyn Instrument> {
             }
             orchestra.note_on(69, 0.8);
             Box::new(orchestra)
+        }
+        // The whole orchestra, from the start of its piece.
+        "tutti" => {
+            let mut all = Ensemble::new(RATE);
+            all.set(band::ROOM, 1.0);
+            all.set(band::PIECE, 5.0);
+            Box::new(all)
         }
         "chain" => {
             let mut chain = Chain::new(RATE);
