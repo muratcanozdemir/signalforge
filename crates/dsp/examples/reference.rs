@@ -1,4 +1,4 @@
-//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid`, `pad`, `organ`, `drums`, `guitar`, `overdrive` `tweed`, `bassman`, `jtm45`, `plexi`, `chime`, `b15`, `svt`, `gk`, `blackface`, `jcm800`, `jc120`, `voice`, `tract`, `vocoder`, `pedals` or `chain`.
+//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid`, `pad`, `organ`, `drums`, `guitar`, `overdrive` `tweed`, `bassman`, `jtm45`, `plexi`, `chime`, `b15`, `svt`, `gk`, `blackface`, `jcm800`, `jc120`, `voice`, `tract`, `vocoder`, `pedals`, `echobox` or `chain`.
 
 use dsp::acid::{Acid, FIRST_STEP};
 use dsp::bass::Bass;
@@ -13,6 +13,7 @@ use dsp::pad::Pad;
 use dsp::piano::Piano;
 use dsp::rig::Rig;
 use dsp::stomp::Pedals;
+use dsp::tape::EchoBox;
 use dsp::tract::Tract;
 use dsp::vocoder::Vocoder;
 use dsp::voice::Voice;
@@ -125,6 +126,14 @@ fn instrument(name: &str) -> Box<dyn Instrument> {
             }
             pedals.note_on(52, 0.8);
             Box::new(pedals)
+        }
+        "echobox" => {
+            let mut rig = EchoBox::new(RATE);
+            rig.set(0, 1.0);
+            // The head close in, so that an echo is among the samples compared.
+            rig.set(4, 0.05);
+            rig.note_on(52, 0.8);
+            Box::new(rig)
         }
         "chain" => {
             let mut chain = Chain::new(RATE);

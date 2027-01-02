@@ -19,6 +19,7 @@ use dsp::pad::Pad;
 use dsp::piano::Piano;
 use dsp::rig::Rig;
 use dsp::stomp::{FuzzBench, Pedals};
+use dsp::tape::EchoBox;
 use dsp::tract::Tract;
 use dsp::vocoder::Vocoder;
 use dsp::voice::Voice;
@@ -70,6 +71,7 @@ pub extern "C" fn init(sample_rate: f64, kind: u32) {
         25 => Box::new(Vocoder::new(sample_rate)),
         26 => Box::new(Pedals::new(sample_rate)),
         27 => Box::new(FuzzBench::new(sample_rate)),
+        28 => Box::new(EchoBox::new(sample_rate)),
         _ => Box::new(Piano::new(sample_rate)),
     };
     INSTRUMENT.set(Some(instrument));

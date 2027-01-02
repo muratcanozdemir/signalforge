@@ -33,6 +33,8 @@ and something is done to what comes out. Here the pieces of the earlier pages st
 </fieldset>
 <fieldset>
 <legend>2. Pedals</legend>
+<label>Compressor (out, in) <input type="range" data-control="32" min="0" max="1" step="1" value="0"> <output></output></label>
+<label>Sensitivity <input type="range" data-control="33" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
 <label>Wah (out, in) <input type="range" data-control="24" min="0" max="1" step="1" value="0"> <output></output></label>
 <label>Treadle (heel to toe) <input type="range" data-control="25" min="0" max="1" step="0.01" value="0.5"> <output></output></label>
 <label>Rock it by itself (0 = by hand) <input type="range" data-control="26" min="0" max="5" step="0.1" value="0"> <output></output> Hz</label>
@@ -87,6 +89,10 @@ and something is done to what comes out. Here the pieces of the earlier pages st
 </select></label>
 <label>Tremolo depth <input type="range" data-control="15" min="0" max="1" step="0.05" value="0"> <output></output></label>
 <label>Tremolo speed <input type="range" data-control="16" min="1" max="12" step="0.5" value="5"> <output></output> Hz</label>
+<label>Echo <select data-control="34">
+<option value="0">digital</option>
+<option value="1">tape</option>
+</select></label>
 <label>Echo level <input type="range" data-control="17" min="0" max="1" step="0.05" value="0"> <output></output></label>
 <label>Echo time <input type="range" data-control="18" min="0.05" max="1" step="0.01" value="0.35"> <output></output> s</label>
 <label>Echo repeats <input type="range" data-control="19" min="0" max="0.9" step="0.05" value="0.35"> <output></output></label>
@@ -120,8 +126,9 @@ sound, [play the matching game](14-match-the-sound.md).
 {{#include ../crates/dsp/src/chain.rs:chain}}
 ```
 
-The [wah, fuzz and phaser](24-stompboxes.md) have their own page. The wah and fuzz go first,
-next to the guitar, and the phaser after the overdrive.
+The [wah, fuzz and phaser](24-stompboxes.md) and the
+[compressor and tape echo](25-compressor-echo.md) have pages of their own. The compressor, wah and
+fuzz go first, next to the guitar, and the phaser after the overdrive.
 
 Order matters where a stage bends the wave. The pedals and the amp distort, so what goes into them
 decides what comes out: a chord into distortion grows new notes between the old ones. Echo and
@@ -168,8 +175,8 @@ $$
 - A pedal's output and an amp's input load each other. Here each stage hands the next a voltage.
 - One built-in speaker goes with each amp. An impulse response of your own takes the place of
   whichever it is, but the load the amp's valves feel stays that amp's.
-- Tremolo, echo and reverb are plain digital effects, not models of any unit. Old amps had spring
-  reverb and tape echo, which sound different.
+- Tremolo, reverb and the digital echo are plain effects, not models of any unit. Old amps had
+  spring reverb, which sounds different.
 
 ## Exercises
 

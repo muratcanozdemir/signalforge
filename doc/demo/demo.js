@@ -224,6 +224,7 @@ const instruments = {
   vocoder: { kind: 25, top: 8000, first: 36 },
   pedals: { kind: 26, top: 8000, first: 40 },
   "fuzz-bench": { kind: 27, top: 8000, bench: () => [] },
+  echobox: { kind: 28, top: 8000, first: 40 },
   chain: { kind: 16, top: 8000, first: 40 },
   drums: { kind: 7, top: 16000, bench: () => [], grid: drumGrid },
 };

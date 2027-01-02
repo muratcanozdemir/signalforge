@@ -15,6 +15,7 @@ use crate::piano::Piano;
 use crate::resample::Oversampler;
 use crate::rig::{Amp, Recording, TIMES};
 use crate::stomp::{Fuzz, Phaser, Wah};
+use crate::tape::{Compressor, TapeEcho};
 use crate::voice::Voice;
 
 // ANCHOR: controls
@@ -51,8 +52,12 @@ pub const FUZZ_AMOUNT: usize = 28;
 pub const FUZZ_LEVEL: usize = 29;
 pub const PHASER: usize = 30;
 pub const PHASER_SPEED: usize = 31;
+pub const COMPRESSOR: usize = 32;
+pub const SENSITIVITY: usize = 33;
+/// Which echo: 0 for a clean digital one, 1 for tape.
+pub const ECHO_KIND: usize = 34;
 /// How many controls there are.
-pub const CONTROLS: usize = 32;
+pub const CONTROLS: usize = 35;
 
 /// Each control's lowest, highest and starting value.
 pub const RANGES: [(f64, f64, f64); CONTROLS] = [
@@ -88,6 +93,9 @@ pub const RANGES: [(f64, f64, f64); CONTROLS] = [
     (0.0, 1.0, 0.5),   // fuzz level
     (0.0, 1.0, 0.0),   // phaser in
     (0.05, 8.0, 0.8),  // phaser speed, Hz
+    (0.0, 1.0, 0.0),   // compressor in
+    (0.0, 1.0, 0.5),   // compressor sensitivity
+    (0.0, 1.0, 0.0),   // echo: digital or tape
 ];
 // ANCHOR_END: controls
 
@@ -112,6 +120,7 @@ pub struct Chain {
     voice: Voice,
     recording: Recording,
     pedal: Pedal,
+    compressor: Compressor,
     wah: Wah,
     fuzz: Fuzz,
     phaser: Phaser,
@@ -124,6 +133,7 @@ pub struct Chain {
     rotary: Leslie,
     tremolo: Tremolo,
     echo: [Echo; 2],
+    tape: [TapeEcho; 2],
     reverb: [Reverb; 2],
 }
 
@@ -135,6 +145,7 @@ impl Chain {
         organ.set(crate::organ::SPEED, 0.0);
         pad.set(crate::pad::CHORUS, 0.0);
         let echo = || Echo::new(sample_rate, RANGES[ECHO_SECONDS].2);
+        let tape = || TapeEcho::new(sample_rate, RANGES[ECHO_SECONDS].2);
         let mut chain = Chain {
             sample_rate,
             controls: Controls::new(RANGES),
@@ -147,6 +158,7 @@ impl Chain {
             voice: Voice::new(sample_rate),
             recording: Recording::default(),
             pedal: Pedal::new(sample_rate),
+            compressor: Compressor::new(sample_rate),
             wah: Wah::default(),
             fuzz: Fuzz::new(sample_rate),
             phaser: Phaser::new(sample_rate),
@@ -157,6 +169,7 @@ impl Chain {
             rotary: Leslie::new(sample_rate),
             tremolo: Tremolo::default(),
             echo: [echo(), echo()],
+            tape: [tape(), tape()],
             reverb: [Reverb::new(sample_rate, 0.0), Reverb::new(sample_rate, 1.3)],
         };
         chain.turn_knobs();
@@ -246,7 +259,11 @@ impl Instrument for Chain {
             _ => self.keyboard().map_or(0.0, Instrument::advance),
         };
         let mut x = c.get(INPUT) * dry;
-        // The wah and the fuzz want to be first, next to the guitar. Out, they are not run.
+        // The compressor, wah and fuzz want to be first, next to the guitar. Out, they are not
+        // run.
+        if c.get(COMPRESSOR) >= 0.5 {
+            x = self.compressor.advance(x, c.get(SENSITIVITY));
+        }
         if c.get(WAH) >= 0.5 {
             x = self
                 .wah
@@ -288,8 +305,15 @@ impl Instrument for Chain {
         }
         let gain = self.tremolo.gain(c.get(TREMOLO), c.get(TREMOLO_HZ), rate);
         let mut sides = [gain * left, gain * right];
-        for ((side, echo), reverb) in sides.iter_mut().zip(&mut self.echo).zip(&mut self.reverb) {
-            *side += c.get(ECHO) * echo.advance(*side, c.get(ECHO_SECONDS), c.get(ECHO_REPEATS));
+        let echoes = self.echo.iter_mut().zip(&mut self.tape);
+        for ((side, (echo, tape)), reverb) in sides.iter_mut().zip(echoes).zip(&mut self.reverb) {
+            let (seconds, repeats) = (c.get(ECHO_SECONDS), c.get(ECHO_REPEATS));
+            *side += c.get(ECHO)
+                * if c.get(ECHO_KIND) >= 0.5 {
+                    tape.advance(*side, seconds, repeats, 0.4)
+                } else {
+                    echo.advance(*side, seconds, repeats)
+                };
             *side += c.get(REVERB) * reverb.advance(*side, c.get(REVERB_SECONDS));
         }
         // ANCHOR_END: chain

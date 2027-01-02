@@ -43,6 +43,7 @@ pub mod spring;
 pub mod stomp;
 pub mod svf;
 pub mod svt;
+pub mod tape;
 pub mod tract;
 pub mod tubes;
 pub mod vocoder;

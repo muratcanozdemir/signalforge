@@ -18,6 +18,7 @@ browser.
 | [Plucked guitar](https://muratcanozdemir.github.io/signalforge/07-plucked-guitar.html) | a clean electric guitar from a string model and its pickup |
 | [Overdrive pedal](https://muratcanozdemir.github.io/signalforge/08-overdrive.html) | a Tube Screamer-style pedal, solved as a circuit |
 | [Wah, fuzz and phaser](https://muratcanozdemir.github.io/signalforge/24-stompboxes.html) | Cry Baby, Fuzz Face and Phase 90-style pedals, the fuzz solved as a circuit |
+| [Compressor and tape echo](https://muratcanozdemir.github.io/signalforge/25-compressor-echo.html) | a Dyna Comp-style compressor and an echo that works like a loop of tape |
 | [Small tweed combo](https://muratcanozdemir.github.io/signalforge/09-tweed-deluxe.html) | a Fender Deluxe 5E3-style valve amp, with your own recordings if you like |
 | [Big tweed combo](https://muratcanozdemir.github.io/signalforge/10-tweed-bassman.html) | a Fender Bassman 5F6-A-style amp, with its three tone controls and speaker feedback |
 | [British stack](https://muratcanozdemir.github.io/signalforge/11-british-stack.html) | Marshall JTM45 and "Plexi"-style heads |
