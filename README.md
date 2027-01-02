@@ -34,7 +34,7 @@ and playable in the browser.
 | [Brass](https://muratcanozdemir.github.io/signalforge/29-brass.html) | horn, trumpet, trombone and tuba, brighter the harder they blow |
 | [Strings](https://muratcanozdemir.github.io/signalforge/30-strings.html) | violin, viola, cello and bass sections, harp, and a working model of the bow |
 | [Percussion](https://muratcanozdemir.github.io/signalforge/31-percussion.html) | timpani, drums, cymbals, mallets and bells, and the celesta |
-| [The whole orchestra](https://muratcanozdemir.github.io/signalforge/32-full-orchestra.html) | Grieg's Mountain King with everyone on a concert-hall stage |
+| [The whole orchestra](https://muratcanozdemir.github.io/signalforge/32-full-orchestra.html) | Grieg's Mountain King at full length, Beethoven, Dvořák and Offenbach, on a concert-hall stage |
 | [Signal chain](https://muratcanozdemir.github.io/signalforge/13-signal-chain.html) | an instrument, the pedal, any of the amps and effects in one line, to make a sound of your own |
 | [Match the sound](https://muratcanozdemir.github.io/signalforge/14-match-the-sound.html) | a game: rebuild a hidden sound with the chain, and get a score |
 | [Measure your speaker](https://muratcanozdemir.github.io/signalforge/28-measure-speaker.html) | play a rising tone through your own cabinet, and hear the amps through it |

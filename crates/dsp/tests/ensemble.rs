@@ -31,7 +31,7 @@ fn every_part_of_a_piece_lasts_as_long_as_the_others_or_stops_at_a_join() {
             .collect();
         let whole = lengths.iter().fold(0.0_f64, |a, &b| a.max(b));
         // A part may fall silent early, but only where a phrase of the piece ends.
-        let phrase = [12.0, 1.0, 8.0, 8.0, 32.0][number];
+        let phrase = [12.0, 1.0, 8.0, 8.0, 32.0, 8.0, 8.0, 8.0][number];
         for (part, long) in piece.parts.iter().zip(&lengths) {
             let off = (long / phrase - (long / phrase).round()).abs();
             assert!(off < 1e-9, "piece {number}, {}: {long}", part.instrument);
