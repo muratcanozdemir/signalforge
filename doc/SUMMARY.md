@@ -37,6 +37,7 @@
 
 - [13. Signal chain](13-signal-chain.md)
 - [14. Match the sound](14-match-the-sound.md)
+- [28. Measure your speaker](28-measure-speaker.md)
 
 # Bass
 

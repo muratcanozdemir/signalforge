@@ -29,6 +29,7 @@ pub mod jfet;
 pub mod keys;
 pub mod ladder;
 pub mod leslie;
+pub mod measure;
 pub mod organ;
 pub mod osc;
 pub mod output;

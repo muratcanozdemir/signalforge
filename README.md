@@ -33,6 +33,7 @@ browser.
 | [Vocoder](https://muratcanozdemir.github.io/signalforge/23-vocoder.html) | the robot voice: speech's shape on a synthesizer's sound, with your own recordings if you like |
 | [Signal chain](https://muratcanozdemir.github.io/signalforge/13-signal-chain.html) | an instrument, the pedal, any of the amps and effects in one line, to make a sound of your own |
 | [Match the sound](https://muratcanozdemir.github.io/signalforge/14-match-the-sound.html) | a game: rebuild a hidden sound with the chain, and get a score |
+| [Measure your speaker](https://muratcanozdemir.github.io/signalforge/28-measure-speaker.html) | play a rising tone through your own cabinet, and hear the amps through it |
 | [Studio bass combo](https://muratcanozdemir.github.io/signalforge/15-bass-combo.html) | an Ampeg B-15-style valve bass amp, with a bass guitar to play it |
 | [Big bass head](https://muratcanozdemir.github.io/signalforge/16-big-bass-head.html) | an Ampeg SVT-style 300-watt head with six output tubes |
 | [Solid-state bass head](https://muratcanozdemir.github.io/signalforge/17-solid-state-bass.html) | a Gallien-Krueger 800RB-style head: op-amps, a transistor boost and four tone bands |

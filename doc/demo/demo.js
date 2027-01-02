@@ -230,6 +230,8 @@ const instruments = {
   clarinet: { kind: 31, top: 8000, first: 48 },
   flute: { kind: 32, top: 8000, first: 60 },
   violin: { kind: 33, top: 8000, first: 55 },
+  // The small tweed, through whatever speaker is measured.
+  measure: { kind: 11, top: 8000, first: 40, pad: measureSpeaker },
   chain: { kind: 16, top: 8000, first: 40 },
   drums: { kind: 7, top: 16000, bench: () => [], grid: drumGrid },
 };
@@ -584,6 +586,160 @@ function loadImpulse(root, audio) {
   });
 }
 
+/** A mono sound as a 16-bit WAV file. */
+function wav(samples, rate) {
+  const file = new DataView(new ArrayBuffer(44 + 2 * samples.length));
+  const text = (at, word) => [...word].forEach((c, i) => file.setUint8(at + i, c.charCodeAt(0)));
+  text(0, "RIFF");
+  file.setUint32(4, 36 + 2 * samples.length, true);
+  text(8, "WAVEfmt ");
+  file.setUint32(16, 16, true);
+  file.setUint16(20, 1, true);
+  file.setUint16(22, 1, true);
+  file.setUint32(24, rate, true);
+  file.setUint32(28, 2 * rate, true);
+  file.setUint16(32, 2, true);
+  file.setUint16(34, 16, true);
+  text(36, "data");
+  file.setUint32(40, 2 * samples.length, true);
+  samples.forEach((x, i) => file.setInt16(44 + 2 * i, Math.round(32767 * Math.max(-1, Math.min(1, x))), true));
+  return new Blob([file], { type: "audio/wav" });
+}
+
+/** How loud a response lets each pitch through, from 30 Hz to 16 kHz, on scales of ratios. */
+function drawResponse(c, response, rate, colour) {
+  const { width, height } = c.canvas;
+  const levels = [...Array(width / 2).keys()].map((i) => {
+    const hz = 30 * (16000 / 30) ** (i / (width / 2 - 1));
+    let re = 0;
+    let im = 0;
+    response.forEach((x, n) => {
+      re += x * Math.cos((2 * Math.PI * hz * n) / rate);
+      im += x * Math.sin((2 * Math.PI * hz * n) / rate);
+    });
+    return 10 * Math.log10(re * re + im * im + 1e-12);
+  });
+  const top = Math.max(...levels) + 3;
+  c.clearRect(0, 0, width, height);
+  c.strokeStyle = c.fillStyle = colour;
+  c.font = "14px sans-serif";
+  for (const hz of [100, 1000, 10000]) {
+    const x = (Math.log(hz / 30) / Math.log(16000 / 30)) * width;
+    c.globalAlpha = 0.25;
+    c.fillRect(x, 0, 1, height);
+    c.globalAlpha = 0.8;
+    c.fillText(hz < 1000 ? `${hz} Hz` : `${hz / 1000} kHz`, x + 4, height - 6);
+  }
+  c.globalAlpha = 1;
+  c.beginPath();
+  // 48 dB from the top of the picture to the bottom.
+  levels.forEach((db, i) => c[i ? "lineTo" : "moveTo"](2 * i, Math.min(height, ((top - db) / 48) * height)));
+  c.stroke();
+}
+
+/**
+ * Makes the test tone, takes a recording of it back, and hands the speaker's response to the amp
+ * below. All of it happens in the browser: nothing is uploaded anywhere.
+ */
+function measureSpeaker(root, audio) {
+  const { maths, context } = audio;
+  const rate = context.sampleRate;
+  // The module's memory moves when it grows, so each view is made afresh.
+  const view = (at, length) => new Float32Array(maths.memory.buffer, at, length);
+
+  const panel = document.createElement("fieldset");
+  const legend = document.createElement("legend");
+  legend.textContent = "Measure";
+  const link = (text, name) => {
+    const a = document.createElement("a");
+    a.textContent = text;
+    a.download = name;
+    return a;
+  };
+  const sweep = link("1. Download the test tone", "sweep.wav");
+  sweep.className = "sweep";
+  const length = maths.sweep_make(rate);
+  sweep.href = URL.createObjectURL(wav(view(maths.sweep_at(), length), rate));
+
+  const label = document.createElement("label");
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "audio/*,.wav";
+  input.className = "sweep-recording";
+  label.append("2. Your recording of it ", input);
+
+  const button = (text, name) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = text;
+    b.className = name;
+    return b;
+  };
+  const pretend = button("No speaker to hand? Measure a built-in one", "pretend");
+  const result = document.createElement("output");
+  result.className = "result";
+  const save = link("Download the response", "speaker.wav");
+  save.hidden = true;
+  const back = button("Back to the built-in speaker", "back");
+  back.disabled = true;
+  const rows = [sweep, label, pretend, result, save, back].map((part) => {
+    const row = document.createElement("p");
+    row.append(part);
+    return row;
+  });
+  panel.append(legend, ...rows);
+  root.append(panel);
+
+  const picture = canvas(panel, "The speaker's response: how loud it lets each pitch through");
+
+  const run = () => {
+    const clean = maths.measure_run(rate);
+    if (clean < 0) {
+      result.value = "There is nothing there to measure.";
+      return;
+    }
+    const response = view(maths.measure_response(), 2048).slice();
+    audio.send("impulse", response);
+    back.disabled = false;
+    result.value =
+      `Measured, and now in use below. The click stands ${clean.toFixed(0)} dB above what is left. ` +
+      (clean < 30 ? "That is not much: check that the file is a recording of the tone, and record it louder or somewhere quieter." : "");
+    const peak = response.reduce((top, x) => Math.max(top, Math.abs(x)), 1e-9);
+    if (save.href) URL.revokeObjectURL(save.href);
+    save.href = URL.createObjectURL(wav(response.map((x) => (0.9 * x) / peak), rate));
+    save.hidden = false;
+    drawResponse(picture, response, rate, getComputedStyle(root).color);
+  };
+  // Working it out takes a moment: let the page say so first.
+  const soon = () => {
+    result.value = "Working…";
+    setTimeout(run, 30);
+  };
+  pretend.addEventListener("click", () => {
+    maths.measure_pretend(rate);
+    soon();
+  });
+  input.addEventListener("change", async () => {
+    if (!input.files[0]) return;
+    try {
+      const sound = await context.decodeAudioData(await input.files[0].arrayBuffer());
+      // One microphone: mixing two would cancel some pitches.
+      const data = sound.getChannelData(0).subarray(0, 20 * rate);
+      const at = maths.measure_room(data.length);
+      view(at, data.length).set(data);
+      soon();
+    } catch (error) {
+      result.value = `Could not read that file: ${error.message}`;
+    }
+  });
+  back.addEventListener("click", () => {
+    audio.send("impulse", new Float32Array(0));
+    back.disabled = true;
+    input.value = "";
+    result.value = "The built-in speaker is back.";
+  });
+}
+
 /** A phrase comes round again until it is told to stop, and can then be started again. */
 function playButton(root) {
   const plays = root.querySelector("select.plays");
@@ -617,7 +773,7 @@ function setUp(root, audio, { top, first, bench, grid, pad, preset = [] }) {
   loadImpulse(root, audio);
   playButton(root);
   grid?.(root, audio);
-  pad?.(root);
+  pad?.(root, audio);
   if (!bench) {
     keyboard(root, audio, first);
     plot(root, audio, top, () => []);

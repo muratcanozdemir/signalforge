@@ -174,7 +174,8 @@ $$
 
 - A pedal's output and an amp's input load each other. Here each stage hands the next a voltage.
 - One built-in speaker goes with each amp. An impulse response of your own takes the place of
-  whichever it is, but the load the amp's valves feel stays that amp's.
+  whichever it is, but the load the amp's valves feel stays that amp's. You can
+  [measure one](28-measure-speaker.md).
 - Tremolo, reverb and the digital echo are plain effects, not models of any unit. Old amps had
   spring reverb, which sounds different.
 

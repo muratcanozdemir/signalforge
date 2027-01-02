@@ -249,6 +249,26 @@ try {
         await run(`${root}.querySelector("input.impulse + button").click()`);
       }
 
+      // Measuring a speaker: first the built-in stand-in, then the test tone itself handed back
+      // as if it were a recording, which is a perfect speaker.
+      if (await run(`!!${root}.querySelector("input.sweep-recording")`)) {
+        const said = `${root}.querySelector("fieldset .result").value`;
+        const measured = () => until(`a measurement on ${page}`, () => run(`(${said}).match(/stands (\\d+) dB/)?.[1]`));
+        await run(`${root}.querySelector("button.pretend").click()`);
+        assert(Number(await measured()) > 40, `${page} #${i}: the stand-in speaker measured badly`);
+        await run(`(async () => {
+          ${root}.querySelector("fieldset .result").value = "";
+          const tone = await (await fetch(${root}.querySelector("a.sweep").href)).arrayBuffer();
+          const files = new DataTransfer();
+          files.items.add(new File([tone], "sweep.wav", { type: "audio/wav" }));
+          const input = ${root}.querySelector("input.sweep-recording");
+          input.files = files.files;
+          input.dispatchEvent(new Event("change"));
+        })()`);
+        assert(Number(await measured()) > 40, `${page} #${i}: the tone itself measured badly`);
+        console.log(`${page} #${i}: measures a speaker`);
+      }
+
       // A guitar that plays by itself must be heard with no key held.
       const phrases = `${root}.querySelector("select.plays")`;
       if (await run(`!!${phrases}`)) {
