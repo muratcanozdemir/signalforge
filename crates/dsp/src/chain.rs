@@ -1,5 +1,5 @@
-//! Everything in one line: an instrument, the overdrive pedal, an amp with its speaker, and the
-//! effects after it.
+//! Everything in one line: an instrument, the pedals, an amp with its speaker, and the effects
+//! after it.
 
 use crate::bass::Bass;
 use crate::cabinet::{Cabinet, Impulse};
@@ -14,6 +14,8 @@ use crate::pad::Pad;
 use crate::piano::Piano;
 use crate::resample::Oversampler;
 use crate::rig::{Amp, Recording, TIMES};
+use crate::stomp::{Fuzz, Phaser, Wah};
+use crate::tape::{Compressor, TapeEcho};
 use crate::voice::Voice;
 
 // ANCHOR: controls
@@ -42,8 +44,20 @@ pub const REVERB_SECONDS: usize = 21;
 pub const LEVEL: usize = 22;
 /// What the guitar plays by itself: 0 for only the keys.
 pub const PHRASE: usize = 23;
+pub const WAH: usize = 24;
+pub const TREADLE: usize = 25;
+pub const WAH_ROCK: usize = 26;
+pub const FUZZ: usize = 27;
+pub const FUZZ_AMOUNT: usize = 28;
+pub const FUZZ_LEVEL: usize = 29;
+pub const PHASER: usize = 30;
+pub const PHASER_SPEED: usize = 31;
+pub const COMPRESSOR: usize = 32;
+pub const SENSITIVITY: usize = 33;
+/// Which echo: 0 for a clean digital one, 1 for tape.
+pub const ECHO_KIND: usize = 34;
 /// How many controls there are.
-pub const CONTROLS: usize = 24;
+pub const CONTROLS: usize = 35;
 
 /// Each control's lowest, highest and starting value.
 pub const RANGES: [(f64, f64, f64); CONTROLS] = [
@@ -71,6 +85,17 @@ pub const RANGES: [(f64, f64, f64); CONTROLS] = [
     (0.3, 4.0, 1.5),   // reverb time, seconds
     (0.0, 1.0, 0.5),   // room level
     (0.0, 3.0, 0.0),   // guitar phrase
+    (0.0, 1.0, 0.0),   // wah in
+    (0.0, 1.0, 0.5),   // wah treadle
+    (0.0, 5.0, 0.0),   // wah rocked by itself, times a second
+    (0.0, 1.0, 0.0),   // fuzz in
+    (0.0, 1.0, 0.8),   // fuzz
+    (0.0, 1.0, 0.5),   // fuzz level
+    (0.0, 1.0, 0.0),   // phaser in
+    (0.05, 8.0, 0.8),  // phaser speed, Hz
+    (0.0, 1.0, 0.0),   // compressor in
+    (0.0, 1.0, 0.5),   // compressor sensitivity
+    (0.0, 1.0, 0.0),   // echo: digital or tape
 ];
 // ANCHOR_END: controls
 
@@ -95,6 +120,10 @@ pub struct Chain {
     voice: Voice,
     recording: Recording,
     pedal: Pedal,
+    compressor: Compressor,
+    wah: Wah,
+    fuzz: Fuzz,
+    phaser: Phaser,
     over: Oversampler,
     /// All eleven, built at the start: building one takes too long to do while sound is playing.
     amps: [(Amp, Cabinet); 11],
@@ -104,6 +133,7 @@ pub struct Chain {
     rotary: Leslie,
     tremolo: Tremolo,
     echo: [Echo; 2],
+    tape: [TapeEcho; 2],
     reverb: [Reverb; 2],
 }
 
@@ -115,6 +145,7 @@ impl Chain {
         organ.set(crate::organ::SPEED, 0.0);
         pad.set(crate::pad::CHORUS, 0.0);
         let echo = || Echo::new(sample_rate, RANGES[ECHO_SECONDS].2);
+        let tape = || TapeEcho::new(sample_rate, RANGES[ECHO_SECONDS].2);
         let mut chain = Chain {
             sample_rate,
             controls: Controls::new(RANGES),
@@ -127,6 +158,10 @@ impl Chain {
             voice: Voice::new(sample_rate),
             recording: Recording::default(),
             pedal: Pedal::new(sample_rate),
+            compressor: Compressor::new(sample_rate),
+            wah: Wah::default(),
+            fuzz: Fuzz::new(sample_rate),
+            phaser: Phaser::new(sample_rate),
             over: Oversampler::new(TIMES),
             amps: Amp::all(sample_rate),
             impulse: Impulse::new(sample_rate),
@@ -134,9 +169,11 @@ impl Chain {
             rotary: Leslie::new(sample_rate),
             tremolo: Tremolo::default(),
             echo: [echo(), echo()],
+            tape: [tape(), tape()],
             reverb: [Reverb::new(sample_rate, 0.0), Reverb::new(sample_rate, 1.3)],
         };
         chain.turn_knobs();
+        chain.fuzz.set(RANGES[FUZZ_AMOUNT].2);
         chain
     }
 
@@ -195,6 +232,9 @@ impl Instrument for Chain {
         if (DRIVE..=PRESENCE).contains(&control) {
             self.turn_knobs();
         }
+        if control == FUZZ_AMOUNT {
+            self.fuzz.set(self.controls.get(FUZZ_AMOUNT));
+        }
     }
 
     fn recording(&mut self, samples: usize) -> &mut [f32] {
@@ -219,11 +259,27 @@ impl Instrument for Chain {
             _ => self.keyboard().map_or(0.0, Instrument::advance),
         };
         let mut x = c.get(INPUT) * dry;
-        // The pedal runs even when bypassed, so that switching it in does not thump. Its level
+        // The compressor, wah and fuzz want to be first, next to the guitar. Out, they are not
+        // run.
+        if c.get(COMPRESSOR) >= 0.5 {
+            x = self.compressor.advance(x, c.get(SENSITIVITY));
+        }
+        if c.get(WAH) >= 0.5 {
+            x = self
+                .wah
+                .under_foot(x, c.get(TREADLE), c.get(WAH_ROCK), rate);
+        }
+        if c.get(FUZZ) >= 0.5 {
+            x = 2.0 * c.get(FUZZ_LEVEL) * self.fuzz.advance(x);
+        }
+        // The overdrive pedal runs even when bypassed, so that switching it in does not thump. Its level
         // knob halfway gives out what the circuit does.
         let pedalled = self.pedal.advance(x);
         if c.get(PEDAL) >= 0.5 {
             x = 2.0 * c.get(PEDAL_LEVEL) * pedalled;
+        }
+        if c.get(PHASER) >= 0.5 {
+            x = self.phaser.advance(x, c.get(PHASER_SPEED), 0.0);
         }
         let amp = self.selected(AMP);
         if let Some((amp, cabinet)) = amp.checked_sub(1).and_then(|i| self.amps.get_mut(i)) {
@@ -249,8 +305,15 @@ impl Instrument for Chain {
         }
         let gain = self.tremolo.gain(c.get(TREMOLO), c.get(TREMOLO_HZ), rate);
         let mut sides = [gain * left, gain * right];
-        for ((side, echo), reverb) in sides.iter_mut().zip(&mut self.echo).zip(&mut self.reverb) {
-            *side += c.get(ECHO) * echo.advance(*side, c.get(ECHO_SECONDS), c.get(ECHO_REPEATS));
+        let echoes = self.echo.iter_mut().zip(&mut self.tape);
+        for ((side, (echo, tape)), reverb) in sides.iter_mut().zip(echoes).zip(&mut self.reverb) {
+            let (seconds, repeats) = (c.get(ECHO_SECONDS), c.get(ECHO_REPEATS));
+            *side += c.get(ECHO)
+                * if c.get(ECHO_KIND) >= 0.5 {
+                    tape.advance(*side, seconds, repeats, 0.4)
+                } else {
+                    echo.advance(*side, seconds, repeats)
+                };
             *side += c.get(REVERB) * reverb.advance(*side, c.get(REVERB_SECONDS));
         }
         // ANCHOR_END: chain

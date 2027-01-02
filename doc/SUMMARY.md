@@ -11,10 +11,14 @@
 - [5. Drawbar organ](05-drawbar-organ.md)
 - [6. Drum machine](06-drum-machine.md)
 - [7. Plucked guitar](07-plucked-guitar.md)
+- [26. Rhodes and Clavinet](26-rhodes-clavinet.md)
+- [27. Clarinet, flute and violin](27-winds-bows.md)
 
 # Pedals and amps
 
 - [8. Overdrive pedal](08-overdrive.md)
+- [24. Wah, fuzz and phaser](24-stompboxes.md)
+- [25. Compressor and tape echo](25-compressor-echo.md)
 - [9. Small tweed combo](09-tweed-deluxe.md)
 - [10. Big tweed combo](10-tweed-bassman.md)
 - [11. British stack](11-british-stack.md)
@@ -33,6 +37,7 @@
 
 - [13. Signal chain](13-signal-chain.md)
 - [14. Match the sound](14-match-the-sound.md)
+- [28. Measure your speaker](28-measure-speaker.md)
 
 # Bass
 

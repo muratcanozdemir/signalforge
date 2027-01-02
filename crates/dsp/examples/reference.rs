@@ -1,4 +1,4 @@
-//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid`, `pad`, `organ`, `drums`, `guitar`, `overdrive` `tweed`, `bassman`, `jtm45`, `plexi`, `chime`, `b15`, `svt`, `gk`, `blackface`, `jcm800`, `jc120`, `voice`, `tract`, `vocoder` or `chain`.
+//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid`, `pad`, `organ`, `drums`, `guitar`, `overdrive` `tweed`, `bassman`, `jtm45`, `plexi`, `chime`, `b15`, `svt`, `gk`, `blackface`, `jcm800`, `jc120`, `voice`, `tract`, `vocoder`, `pedals`, `echobox`, `rhodes`, `clavinet`, `clarinet`, `flute`, `violin` or `chain`.
 
 use dsp::acid::{Acid, FIRST_STEP};
 use dsp::bass::Bass;
@@ -6,15 +6,19 @@ use dsp::chain::{self, Chain};
 use dsp::drums::{self, Drums};
 use dsp::guitar::Guitar;
 use dsp::instrument::Instrument;
+use dsp::keys::{Clavinet, Rhodes};
 use dsp::organ::Organ;
 use dsp::output::limit;
 use dsp::overdrive::Overdrive;
 use dsp::pad::Pad;
 use dsp::piano::Piano;
 use dsp::rig::Rig;
+use dsp::stomp::Pedals;
+use dsp::tape::EchoBox;
 use dsp::tract::Tract;
 use dsp::vocoder::Vocoder;
 use dsp::voice::Voice;
+use dsp::wind::{Clarinet, Flute, Violin};
 
 /// The instrument of that name, with something to play.
 fn instrument(name: &str) -> Box<dyn Instrument> {
@@ -116,9 +120,51 @@ fn instrument(name: &str) -> Box<dyn Instrument> {
             vocoder.note_on(52, 0.8);
             Box::new(vocoder)
         }
+        "pedals" => {
+            let mut pedals = Pedals::new(RATE);
+            // All three in: wah rocking, fuzz and phaser.
+            for (control, value) in [(0, 1.0), (2, 2.0), (3, 1.0), (7, 1.0)] {
+                pedals.set(control, value);
+            }
+            pedals.note_on(52, 0.8);
+            Box::new(pedals)
+        }
+        "echobox" => {
+            let mut rig = EchoBox::new(RATE);
+            rig.set(0, 1.0);
+            // The head close in, so that an echo is among the samples compared.
+            rig.set(4, 0.05);
+            rig.note_on(52, 0.8);
+            Box::new(rig)
+        }
+        "rhodes" => {
+            let mut rhodes = Rhodes::new(RATE);
+            rhodes.note_on(60, 0.8);
+            Box::new(rhodes)
+        }
+        "clavinet" => {
+            let mut clavinet = Clavinet::new(RATE);
+            clavinet.note_on(52, 0.8);
+            Box::new(clavinet)
+        }
+        "clarinet" => {
+            let mut clarinet = Clarinet::new(RATE);
+            clarinet.note_on(69, 0.8);
+            Box::new(clarinet)
+        }
+        "flute" => {
+            let mut flute = Flute::new(RATE);
+            flute.note_on(69, 0.8);
+            Box::new(flute)
+        }
+        "violin" => {
+            let mut violin = Violin::new(RATE);
+            violin.note_on(69, 0.8);
+            Box::new(violin)
+        }
         "chain" => {
             let mut chain = Chain::new(RATE);
-            // The heaviest there is: pedal, the AC30 and every effect.
+            // A heavy load: the overdrive, the AC30 and everything after it.
             for (control, value) in [
                 (chain::PEDAL, 1.0),
                 (chain::AMP, 5.0),

@@ -12,15 +12,20 @@ use dsp::fm::Bench;
 use dsp::game;
 use dsp::guitar::Guitar;
 use dsp::instrument::Instrument;
+use dsp::keys::{Clavinet, Rhodes};
+use dsp::measure;
 use dsp::organ::Organ;
 use dsp::output::limit;
 use dsp::overdrive::{Overdrive, OverdriveBench};
 use dsp::pad::Pad;
 use dsp::piano::Piano;
 use dsp::rig::Rig;
+use dsp::stomp::{FuzzBench, Pedals};
+use dsp::tape::EchoBox;
 use dsp::tract::Tract;
 use dsp::vocoder::Vocoder;
 use dsp::voice::Voice;
+use dsp::wind::{Clarinet, Flute, Violin};
 
 /// The size of the block that an AudioWorklet asks for. The output holds left, then right.
 const BLOCK: usize = 128;
@@ -67,6 +72,14 @@ pub extern "C" fn init(sample_rate: f64, kind: u32) {
         23 => Box::new(Voice::new(sample_rate)),
         24 => Box::new(Tract::new(sample_rate)),
         25 => Box::new(Vocoder::new(sample_rate)),
+        26 => Box::new(Pedals::new(sample_rate)),
+        27 => Box::new(FuzzBench::new(sample_rate)),
+        28 => Box::new(EchoBox::new(sample_rate)),
+        29 => Box::new(Rhodes::new(sample_rate)),
+        30 => Box::new(Clavinet::new(sample_rate)),
+        31 => Box::new(Clarinet::new(sample_rate)),
+        32 => Box::new(Flute::new(sample_rate)),
+        33 => Box::new(Violin::new(sample_rate)),
         _ => Box::new(Piano::new(sample_rate)),
     };
     INSTRUMENT.set(Some(instrument));
@@ -205,4 +218,73 @@ pub extern "C" fn game_answer(round: u32, control: u32) -> f64 {
         .get(round as usize)
         .and_then(|t| game::settings(t).get(control as usize).copied())
         .unwrap_or(0.0)
+}
+
+/// How long a measured response is: as long as the amps' speakers can use.
+const RESPONSE: usize = 2048;
+
+/// The speaker measurement. It runs on the page's own thread, not in the audio thread.
+#[derive(Default)]
+struct Measurement {
+    sweep: Vec<f32>,
+    recording: Vec<f32>,
+    response: Vec<f32>,
+}
+
+thread_local! {
+    static MEASUREMENT: RefCell<Measurement> = RefCell::default();
+}
+
+/// Makes the tone to play, and says how many samples it has.
+#[unsafe(no_mangle)]
+pub extern "C" fn sweep_make(sample_rate: f64) -> u32 {
+    MEASUREMENT.with_borrow_mut(|m| {
+        m.sweep = measure::sweep(sample_rate);
+        m.sweep.len() as u32
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sweep_at() -> *const f32 {
+    MEASUREMENT.with_borrow(|m| m.sweep.as_ptr())
+}
+
+/// Makes room for the recording of the tone, and says where to copy it.
+#[unsafe(no_mangle)]
+pub extern "C" fn measure_room(samples: u32) -> *mut f32 {
+    MEASUREMENT.with_borrow_mut(|m| {
+        let longest = (measure::LONGEST_RECORDING * 192_000.0) as usize;
+        m.recording = vec![0.0; (samples as usize).min(longest)];
+        m.recording.as_mut_ptr()
+    })
+}
+
+/// Fills the recording as if a built-in speaker had been played.
+#[unsafe(no_mangle)]
+pub extern "C" fn measure_pretend(sample_rate: f64) {
+    MEASUREMENT.with_borrow_mut(|m| m.recording = measure::pretend(sample_rate));
+}
+
+/// Works the response out, and says how clean it is in decibels, or -1 if there was nothing to
+/// find.
+#[unsafe(no_mangle)]
+pub extern "C" fn measure_run(sample_rate: f64) -> f64 {
+    MEASUREMENT.with_borrow_mut(|m| {
+        match measure::impulse_response(&m.recording, sample_rate, RESPONSE) {
+            Some(found) => {
+                m.response = found.response;
+                found.clean.max(0.0)
+            }
+            None => -1.0,
+        }
+    })
+}
+
+/// The response from the last `measure_run` that found one: 2048 samples.
+#[unsafe(no_mangle)]
+pub extern "C" fn measure_response() -> *const f32 {
+    MEASUREMENT.with_borrow_mut(|m| {
+        m.response.resize(RESPONSE, 0.0);
+        m.response.as_ptr()
+    })
 }

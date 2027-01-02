@@ -4,6 +4,7 @@
 //! The linear parts are inverted once, and again only when a potentiometer moves. Each sample then
 //! needs a matrix times a vector, and Newton's method on the voltages across those parts alone.
 
+use crate::bjt::Bjt;
 use crate::flush::flush;
 use crate::jfet::Jfet;
 use crate::tubes::{self, Triode};
@@ -21,6 +22,12 @@ pub const GROUND: usize = 0;
 pub const DIODE_IS: f64 = 2.52e-9;
 pub const DIODE_NVT: f64 = 1.752 * 0.025_85;
 
+/// The currents through a two-port part, and how each changes with each port's voltage.
+pub struct Current2 {
+    pub amps: [f64; 2],
+    pub slope: [[f64; 2]; 2],
+}
+
 #[derive(Clone, Copy)]
 enum Device {
     /// Two diodes side by side, facing opposite ways. One port.
@@ -29,6 +36,8 @@ enum Device {
     Triode(Triode),
     /// Two ports: gate to source, then drain to source.
     Jfet(Jfet),
+    /// Two ports: base to emitter, then base to collector.
+    Bjt(Bjt),
 }
 
 enum Element {
@@ -243,6 +252,15 @@ impl Circuit {
         self.port(drain, source, 2.0, 5.0);
     }
 
+    /// An NPN transistor.
+    pub fn bjt(&mut self, transistor: Bjt, base: usize, collector: usize, emitter: usize) {
+        self.devices.push(Device::Bjt(transistor));
+        for (to, start) in [(emitter, 0.15), (collector, -1.0)] {
+            self.open_below[self.count] = true;
+            self.port(base, to, 0.05, start);
+        }
+    }
+
     /// A voltage source from ground. Returns a handle for [`Circuit::set_supply`].
     pub fn supply(&mut self, node: usize, volts: f64) -> usize {
         let row = self.row();
@@ -425,6 +443,15 @@ impl Circuit {
                     amps[p + 1] = plate.amps;
                     slope[p + 1][p] = plate.by_grid;
                     slope[p + 1][p + 1] = plate.by_plate;
+                    p += 2;
+                }
+                Device::Bjt(transistor) => {
+                    let now = transistor.currents(v[p], v[p + 1]);
+                    for i in 0..2 {
+                        amps[p + i] = now.amps[i];
+                        slope[p + i][p] = now.slope[i][0];
+                        slope[p + i][p + 1] = now.slope[i][1];
+                    }
                     p += 2;
                 }
                 Device::Jfet(fet) => {

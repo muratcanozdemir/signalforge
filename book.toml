@@ -1,6 +1,6 @@
 [book]
 title = "Signalforge"
-description = "Well-known synthesizer sounds and famous amps, built from scratch in Rust"
+description = "Well-known synthesizer sounds, instruments, pedals and famous amps, built from scratch in Rust"
 authors = ["Murat Can Ozdemir"]
 language = "en"
 src = "doc"

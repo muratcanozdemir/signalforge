@@ -22,6 +22,7 @@ use dsp::power::{
     BASSMAN_POWER, DELUXE, DELUXE_REVERB_POWER, JCM800_POWER, JTM45_POWER, PLEXI_POWER,
     PORTAFLEX_POWER, PushPull, SVT_POWER, Stage, VOX_POWER,
 };
+use dsp::stomp::FuzzCircuit;
 use dsp::svt;
 use dsp::tubes::{
     P6L6, P6V6, Pentode, T6SL7, T12AT7, T12AT7_PAIR, T12AU7, T12AX7, T12AY7, T12BH7, THREE_6550,
@@ -1460,4 +1461,33 @@ fn jc_preamp_playing_softly() {
 #[ignore = "needs ngspice"]
 fn jc_preamp_driven_hard() {
     jc_preamp(1.0);
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn fuzz_face() {
+    let (size, hz, n) = (0.05, 220.0, 4000);
+    // ngspice takes the heat voltage from its own temperature: the emission coefficient makes
+    // up the difference.
+    let heat = 0.025_85 / 0.025_865;
+    let netlist = format!(
+        "{}Rp in pickup 6800\nRt pickup knob 1\nRb2 knob 0 250k\nC1 knob base 2.2u\nQ1 first base 0 one\nR1 supply first 33k\n\
+         Q2 second first emitter two\nR2 second tap 8200\nR3 tap supply 470\nVs supply 0 9\n\
+         Rf emitter base 100k\nRa emitter wiper 200\nRb wiper 0 800\nCf wiper 0 20u\n\
+         Co tap out 0.01u\nRv out 0 500k\n\
+         .model one NPN(IS=2e-7 BF=70 BR=5 NF={heat} NR={heat})\n\
+         .model two NPN(IS=2e-7 BF=120 BR=5 NF={heat} NR={heat})\n",
+        sine("in", 0.0, size, hz),
+    );
+    let theirs = spice("fuzz", &netlist, &["out", "second"], n);
+    let mut fuzz = FuzzCircuit::new(RATE);
+    fuzz.set_fuzz(0.8);
+    // The knob moved the resting point: let it settle before either starts.
+    fuzz.circuit.settle(0.0);
+    let [out, second] = ours(n, 0.0, size, hz, |v| {
+        fuzz.advance(v);
+        [fuzz.circuit.voltage(10), fuzz.circuit.voltage(4)]
+    });
+    check("fuzz output", &out, &theirs[0], 0.02);
+    check("fuzz second collector", &second, &theirs[1], 0.02);
 }
