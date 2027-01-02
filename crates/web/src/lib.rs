@@ -15,6 +15,7 @@ use dsp::instrument::Instrument;
 use dsp::keys::{Clavinet, Rhodes};
 use dsp::measure;
 use dsp::orchestra::Orchestra;
+use dsp::orchestra::ensemble::Ensemble;
 use dsp::organ::Organ;
 use dsp::output::limit;
 use dsp::overdrive::{Overdrive, OverdriveBench};
@@ -82,6 +83,7 @@ pub extern "C" fn init(sample_rate: f64, kind: u32) {
         32 => Box::new(Flute::new(sample_rate)),
         33 => Box::new(Violin::new(sample_rate)),
         34 => Box::new(Orchestra::new(sample_rate)),
+        35 => Box::new(Ensemble::new(sample_rate)),
         _ => Box::new(Piano::new(sample_rate)),
     };
     INSTRUMENT.set(Some(instrument));
@@ -220,6 +222,22 @@ pub extern "C" fn game_answer(round: u32, control: u32) -> f64 {
         .get(round as usize)
         .and_then(|t| game::settings(t).get(control as usize).copied())
         .unwrap_or(0.0)
+}
+
+/// How many players there are to show; none for most instruments.
+#[unsafe(no_mangle)]
+pub extern "C" fn stage_size() -> u32 {
+    let mut seats = 0;
+    with(|instrument| seats = instrument.stage().len() as u32);
+    seats
+}
+
+/// How loudly each is playing now.
+#[unsafe(no_mangle)]
+pub extern "C" fn stage() -> *const f32 {
+    let mut levels = std::ptr::null();
+    with(|instrument| levels = instrument.stage().as_ptr());
+    levels
 }
 
 /// How long a measured response is: as long as the amps' speakers can use.

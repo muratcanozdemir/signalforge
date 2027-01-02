@@ -75,8 +75,14 @@ impl Reverb {
     /// `spread` lengthens every delay a little, so that two of these sound different, one for
     /// each side.
     pub fn new(sample_rate: f64, spread: f64) -> Self {
+        Self::sized(sample_rate, 1.0, spread)
+    }
+
+    /// The same with every delay `size` times as long, as the walls of a larger or smaller room
+    /// are further apart.
+    pub fn sized(sample_rate: f64, size: f64, spread: f64) -> Self {
         let line = |ms: f64| {
-            let length = ((ms + spread) * sample_rate / 1000.0) as usize;
+            let length = ((ms * size + spread) * sample_rate / 1000.0) as usize;
             (Delay::new(length), length)
         };
         Reverb {

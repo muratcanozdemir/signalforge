@@ -42,6 +42,34 @@ Copland's *Fanfare for the Common Man* is for brass and percussion alone.
 <p><a href="https://www.youtube.com/watch?v=HKgk6G0lekQ">Open the recording on YouTube</a></p>
 </div>
 
+## Together
+
+The *Promenade* from Mussorgsky's *Pictures at an Exhibition*: a trumpet alone, then horns,
+trombone and tuba answering with it. The harmonies here are our own.
+
+<div class="synth" data-instrument="ensemble">
+<button type="button" class="start">Start sound</button>
+<p>
+<label>Plays <select class="plays" data-control="0">
+<option value="0">nothing yet</option>
+<option value="2">Promenade</option>
+</select></label>
+<label>Room <select data-control="8">
+<option value="0" selected>a small room</option>
+<option value="1">a concert hall</option>
+</select></label>
+<label>Echo <input type="range" data-control="5" min="0" max="1" step="0.05" value="0.4"> <output></output></label>
+<label>Speed <input type="range" data-control="7" min="0.5" max="1.5" step="0.05" value="1"> <output></output></label>
+<label>Volume <input type="range" data-control="6" min="0" max="1" step="0.05" value="0.6"> <output></output></label>
+</p>
+</div>
+
+Hear an orchestra play it:
+
+<div class="clip" data-video="UJFPHKKyW7I" data-start="0" data-end="90">
+<p><a href="https://www.youtube.com/watch?v=UJFPHKKyW7I">Open the recording on YouTube</a></p>
+</div>
+
 ## How the sound is made
 
 As for the [woodwinds](27-woodwinds.md): the strength of each harmonic, measured from soft and

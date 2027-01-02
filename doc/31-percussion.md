@@ -40,7 +40,29 @@ instruments; others only a colour, as the cymbals and drums.
 Press a key low down to hit harder. Drums and metals without a pitch answer to any key. Only the
 vibraphone stops when you let go.
 
-Ravel's *Boléro* rests on a snare drum that plays one rhythm from beginning to end.
+
+## Together
+
+A short piece of our own, in which the players come in one after another.
+
+<div class="synth" data-instrument="ensemble">
+<button type="button" class="start">Start sound</button>
+<p>
+<label>Plays <select class="plays" data-control="0">
+<option value="0">nothing yet</option>
+<option value="4">the percussion piece</option>
+</select></label>
+<label>Room <select data-control="8">
+<option value="0" selected>a small room</option>
+<option value="1">a concert hall</option>
+</select></label>
+<label>Echo <input type="range" data-control="5" min="0" max="1" step="0.05" value="0.4"> <output></output></label>
+<label>Speed <input type="range" data-control="7" min="0.5" max="1.5" step="0.05" value="1"> <output></output></label>
+<label>Volume <input type="range" data-control="6" min="0" max="1" step="0.05" value="0.6"> <output></output></label>
+</p>
+</div>
+
+Ravel's *Boléro* rests on a snare drum that plays one rhythm from beginning to end:
 
 <div class="clip" data-video="fqfZz65xrtI" data-start="0" data-end="60">
 <p><a href="https://www.youtube.com/watch?v=fqfZz65xrtI">Open the recording on YouTube</a></p>
