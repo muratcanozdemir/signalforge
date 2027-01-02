@@ -26,6 +26,7 @@ pub mod instrument;
 pub mod jc;
 pub mod jcm;
 pub mod jfet;
+pub mod keys;
 pub mod ladder;
 pub mod leslie;
 pub mod organ;

@@ -16,6 +16,7 @@ browser.
 | [Drawbar organ](https://muratcanozdemir.github.io/signalforge/05-drawbar-organ.html) | a Hammond-style organ through a rotating speaker |
 | [Drum machine](https://muratcanozdemir.github.io/signalforge/06-drum-machine.html) | an 808-style kit and sequencer, made without samples |
 | [Plucked guitar](https://muratcanozdemir.github.io/signalforge/07-plucked-guitar.html) | a clean electric guitar from a string model and its pickup |
+| [Rhodes and Clavinet](https://muratcanozdemir.github.io/signalforge/26-rhodes-clavinet.html) | two electric keyboards from their tines, strings and pickups |
 | [Overdrive pedal](https://muratcanozdemir.github.io/signalforge/08-overdrive.html) | a Tube Screamer-style pedal, solved as a circuit |
 | [Wah, fuzz and phaser](https://muratcanozdemir.github.io/signalforge/24-stompboxes.html) | Cry Baby, Fuzz Face and Phase 90-style pedals, the fuzz solved as a circuit |
 | [Compressor and tape echo](https://muratcanozdemir.github.io/signalforge/25-compressor-echo.html) | a Dyna Comp-style compressor and an echo that works like a loop of tape |

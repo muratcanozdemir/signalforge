@@ -12,6 +12,7 @@ use dsp::fm::Bench;
 use dsp::game;
 use dsp::guitar::Guitar;
 use dsp::instrument::Instrument;
+use dsp::keys::{Clavinet, Rhodes};
 use dsp::organ::Organ;
 use dsp::output::limit;
 use dsp::overdrive::{Overdrive, OverdriveBench};
@@ -72,6 +73,8 @@ pub extern "C" fn init(sample_rate: f64, kind: u32) {
         26 => Box::new(Pedals::new(sample_rate)),
         27 => Box::new(FuzzBench::new(sample_rate)),
         28 => Box::new(EchoBox::new(sample_rate)),
+        29 => Box::new(Rhodes::new(sample_rate)),
+        30 => Box::new(Clavinet::new(sample_rate)),
         _ => Box::new(Piano::new(sample_rate)),
     };
     INSTRUMENT.set(Some(instrument));

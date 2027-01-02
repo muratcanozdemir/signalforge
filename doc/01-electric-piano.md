@@ -30,6 +30,7 @@ kind of sound.
 [Reverb Machine](https://reverbmachine.com/blog/exploring-the-yamaha-dx7-pt2/) lists it with the
 ballads tied to the DX7 patch, and notes a debate about which of them used the DX7, a modified
 Rhodes piano, or both.
+The [Rhodes](26-rhodes-clavinet.md) has a page of its own.
 
 <div class="clip" data-video="YohL_QJhFaw" data-start="0" data-end="8">
 <p><a href="https://www.youtube.com/watch?v=YohL_QJhFaw&t=0s">Open the recording on YouTube</a></p>

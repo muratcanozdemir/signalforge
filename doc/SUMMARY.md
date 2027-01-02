@@ -11,6 +11,7 @@
 - [5. Drawbar organ](05-drawbar-organ.md)
 - [6. Drum machine](06-drum-machine.md)
 - [7. Plucked guitar](07-plucked-guitar.md)
+- [26. Rhodes and Clavinet](26-rhodes-clavinet.md)
 
 # Pedals and amps
 

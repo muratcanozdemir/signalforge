@@ -1,4 +1,4 @@
-//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid`, `pad`, `organ`, `drums`, `guitar`, `overdrive` `tweed`, `bassman`, `jtm45`, `plexi`, `chime`, `b15`, `svt`, `gk`, `blackface`, `jcm800`, `jc120`, `voice`, `tract`, `vocoder`, `pedals`, `echobox` or `chain`.
+//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid`, `pad`, `organ`, `drums`, `guitar`, `overdrive` `tweed`, `bassman`, `jtm45`, `plexi`, `chime`, `b15`, `svt`, `gk`, `blackface`, `jcm800`, `jc120`, `voice`, `tract`, `vocoder`, `pedals`, `echobox`, `rhodes`, `clavinet` or `chain`.
 
 use dsp::acid::{Acid, FIRST_STEP};
 use dsp::bass::Bass;
@@ -6,6 +6,7 @@ use dsp::chain::{self, Chain};
 use dsp::drums::{self, Drums};
 use dsp::guitar::Guitar;
 use dsp::instrument::Instrument;
+use dsp::keys::{Clavinet, Rhodes};
 use dsp::organ::Organ;
 use dsp::output::limit;
 use dsp::overdrive::Overdrive;
@@ -134,6 +135,16 @@ fn instrument(name: &str) -> Box<dyn Instrument> {
             rig.set(4, 0.05);
             rig.note_on(52, 0.8);
             Box::new(rig)
+        }
+        "rhodes" => {
+            let mut rhodes = Rhodes::new(RATE);
+            rhodes.note_on(60, 0.8);
+            Box::new(rhodes)
+        }
+        "clavinet" => {
+            let mut clavinet = Clavinet::new(RATE);
+            clavinet.note_on(52, 0.8);
+            Box::new(clavinet)
         }
         "chain" => {
             let mut chain = Chain::new(RATE);
