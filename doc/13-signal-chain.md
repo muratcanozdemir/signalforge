@@ -32,14 +32,25 @@ and something is done to what comes out. Here the pieces of the earlier pages st
 </select></label>
 </fieldset>
 <fieldset>
-<legend>2. Overdrive pedal</legend>
+<legend>2. Pedals</legend>
+<label>Wah (out, in) <input type="range" data-control="24" min="0" max="1" step="1" value="0"> <output></output></label>
+<label>Treadle (heel to toe) <input type="range" data-control="25" min="0" max="1" step="0.01" value="0.5"> <output></output></label>
+<label>Rock it by itself (0 = by hand) <input type="range" data-control="26" min="0" max="5" step="0.1" value="0"> <output></output> Hz</label>
+<label>Fuzz pedal (out, in) <input type="range" data-control="27" min="0" max="1" step="1" value="0"> <output></output></label>
+<label>Fuzz <input type="range" data-control="28" min="0" max="1" step="0.05" value="0.8"> <output></output></label>
+<label>Fuzz level <input type="range" data-control="29" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
+<label>Phaser (out, in) <input type="range" data-control="30" min="0" max="1" step="1" value="0"> <output></output></label>
+<label>Phaser speed <input type="range" data-control="31" min="0.05" max="8" step="0.05" value="0.8"> <output></output> Hz</label>
+</fieldset>
+<fieldset>
+<legend>3. Overdrive pedal</legend>
 <label>Pedal (out, in) <input type="range" data-control="2" min="0" max="1" step="1" value="0"> <output></output></label>
 <label>Drive <input type="range" data-control="3" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
 <label>Tone <input type="range" data-control="4" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
 <label>Level <input type="range" data-control="5" min="0" max="1" step="0.05" value="0.5"> <output></output></label>
 </fieldset>
 <fieldset>
-<legend>3. Amp and speaker</legend>
+<legend>4. Amp and speaker</legend>
 <label>Amp <select data-control="6">
 <option value="0">none</option>
 <option value="1" selected>small tweed</option>
@@ -63,7 +74,7 @@ and something is done to what comes out. Here the pieces of the earlier pages st
 <label>Your own speaker (impulse response) <input type="file" class="impulse" accept="audio/*,.wav"></label>
 </fieldset>
 <fieldset>
-<legend>4. Effects</legend>
+<legend>5. Effects</legend>
 <label>Chorus <select data-control="13">
 <option value="0">off</option>
 <option value="1">I</option>
@@ -109,7 +120,10 @@ sound, [play the matching game](14-match-the-sound.md).
 {{#include ../crates/dsp/src/chain.rs:chain}}
 ```
 
-Order matters where a stage bends the wave. The pedal and the amp distort, so what goes into them
+The [wah, fuzz and phaser](24-stompboxes.md) have their own page. The wah and fuzz go first,
+next to the guitar, and the phaser after the overdrive.
+
+Order matters where a stage bends the wave. The pedals and the amp distort, so what goes into them
 decides what comes out: a chord into distortion grows new notes between the old ones. Echo and
 reverb only add delayed copies, and come after, so that the copies stay clean.
 

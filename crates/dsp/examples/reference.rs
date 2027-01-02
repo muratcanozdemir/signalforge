@@ -1,4 +1,4 @@
-//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid`, `pad`, `organ`, `drums`, `guitar`, `overdrive` `tweed`, `bassman`, `jtm45`, `plexi`, `chime`, `b15`, `svt`, `gk`, `blackface`, `jcm800`, `jc120`, `voice`, `tract`, `vocoder` or `chain`.
+//! Prints the samples that the wasm build must reproduce, for `piano`, `bass`, `acid`, `pad`, `organ`, `drums`, `guitar`, `overdrive` `tweed`, `bassman`, `jtm45`, `plexi`, `chime`, `b15`, `svt`, `gk`, `blackface`, `jcm800`, `jc120`, `voice`, `tract`, `vocoder`, `pedals` or `chain`.
 
 use dsp::acid::{Acid, FIRST_STEP};
 use dsp::bass::Bass;
@@ -12,6 +12,7 @@ use dsp::overdrive::Overdrive;
 use dsp::pad::Pad;
 use dsp::piano::Piano;
 use dsp::rig::Rig;
+use dsp::stomp::Pedals;
 use dsp::tract::Tract;
 use dsp::vocoder::Vocoder;
 use dsp::voice::Voice;
@@ -115,6 +116,15 @@ fn instrument(name: &str) -> Box<dyn Instrument> {
             let mut vocoder = Vocoder::new(RATE);
             vocoder.note_on(52, 0.8);
             Box::new(vocoder)
+        }
+        "pedals" => {
+            let mut pedals = Pedals::new(RATE);
+            // All three in: wah rocking, fuzz and phaser.
+            for (control, value) in [(0, 1.0), (2, 2.0), (3, 1.0), (7, 1.0)] {
+                pedals.set(control, value);
+            }
+            pedals.note_on(52, 0.8);
+            Box::new(pedals)
         }
         "chain" => {
             let mut chain = Chain::new(RATE);

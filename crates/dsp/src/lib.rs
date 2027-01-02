@@ -3,6 +3,7 @@
 pub mod acid;
 pub mod bass;
 pub mod bessel;
+pub mod bjt;
 pub mod blackface;
 pub mod cabinet;
 pub mod chain;
@@ -39,6 +40,7 @@ pub mod power;
 pub mod resample;
 pub mod rig;
 pub mod spring;
+pub mod stomp;
 pub mod svf;
 pub mod svt;
 pub mod tract;
