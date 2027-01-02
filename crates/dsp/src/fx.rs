@@ -69,6 +69,8 @@ pub struct Reverb {
     sample_rate: f64,
     combs: [(Delay, usize, f64); 4],
     passes: [(Delay, usize); 2],
+    /// The decay last asked for, and what each comb keeps of a trip round for it.
+    gains: (f64, [f64; 4]),
 }
 
 impl Reverb {
@@ -92,19 +94,25 @@ impl Reverb {
                 (delay, length, 0.0)
             }),
             passes: PASSES.map(line),
+            gains: (f64::NAN, [0.0; 4]),
         }
     }
 
     // ANCHOR: reverb
     /// The reverberation alone. It fades by 60 dB in `seconds`.
     pub fn advance(&mut self, input: f64, seconds: f64) -> f64 {
+        // The gain that leaves a thousandth after `seconds` of trips round the loop. It is the
+        // same for every sample until the decay changes, and costly to work out.
+        if self.gains.0 != seconds {
+            let trips = seconds * self.sample_rate;
+            let gain = |i: usize| 10.0_f64.powf(-3.0 * self.combs[i].1 as f64 / trips);
+            self.gains = (seconds, std::array::from_fn(gain));
+        }
         let mut sum = 0.0;
-        for (line, length, dark) in &mut self.combs {
+        for ((line, length, dark), gain) in self.combs.iter_mut().zip(self.gains.1) {
             let out = line.read(*length as f64 - 1.0);
             // Walls soak up treble, so each pass is a little duller.
             *dark = flush(*dark + 0.7 * (out - *dark));
-            // The gain that leaves a thousandth after `seconds` of trips round the loop.
-            let gain = 10.0_f64.powf(-3.0 * *length as f64 / (seconds * self.sample_rate));
             line.push(input + gain * *dark);
             sum += out;
         }

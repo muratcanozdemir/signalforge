@@ -150,7 +150,7 @@ fn instrument(number: usize) -> (Source, u8, u8) {
     }
 }
 
-const TABLE: usize = 2048;
+const TABLE: usize = 1024;
 const VOICES: usize = 8;
 const PLAYERS: usize = 8;
 /// The most ringing pitches one stroke has.
